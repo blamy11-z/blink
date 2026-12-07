@@ -12,9 +12,12 @@ export function pickLook(): Look {
   const q = new URLSearchParams(location.search).get('look');
   let l = (LOOKS as string[]).includes(q ?? '') ? (q as Look) : null;
   try {
-    // The comparison page shows all three in frames: only a top-level visit remembers its pick.
-    if (l && window === window.top) localStorage.setItem('blink.look', l);
-    else l = (localStorage.getItem('blink.look') as Look | null) ?? null;
+    if (l) {
+      // The comparison page shows all three in frames: only a top-level visit remembers its pick.
+      if (window === window.top) localStorage.setItem('blink.look', l);
+    } else {
+      l = (localStorage.getItem('blink.look') as Look | null) ?? null;
+    }
   } catch {
     /* private mode */
   }
