@@ -8,3 +8,5 @@ testdata/*.mjpeg
 .scratch
 docs/plans
 media/submission.md
+testdata/cc
+.video

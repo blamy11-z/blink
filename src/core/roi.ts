@@ -58,6 +58,8 @@ const NEAR = 2;
 /** Re-key the pose tracker past this offset (px), or when the match is this bad (mean abs difference). */
 const REKEY = 8;
 const LOST_ERR = 18;
+/** Key frames remembered for re-anchoring. */
+const MAX_KEYS = 24;
 /** Camera moved more than this (px) across the 5-frame window: skip it. */
 const FAST = 3;
 /** Other flashes within this radius (px) make a spot "busy"; remembered this long (s). */
@@ -214,6 +216,8 @@ type Track = Candidate & {
   amp: number;
 };
 
+type KeyFrame = { img: Uint8Array; pose: { x: number; y: number } };
+
 export class LedFinder {
   /** Recent frames, aligned to the latest one; newest last. */
   private hist: Uint8Array[] = [];
@@ -222,6 +226,8 @@ export class LedFinder {
   private poses: { x: number; y: number }[] = [];
   private key: Uint8Array | null = null;
   private keyPose = { x: 0, y: 0 };
+  /** Earlier key frames: when the hand sways back, the pose is tied to the same frame again, so it can't drift. */
+  private keys: KeyFrame[] = [];
   private pose = { x: 0, y: 0 };
   /** Every counted flash anywhere (scene coordinates), for telling a lone LED from a noisy patch. */
   private events: { x: number; y: number; t: number }[] = [];
@@ -260,16 +266,19 @@ export class LedFinder {
     if (this.key) {
       const rel = shiftAround(this.key, gray, w, h, this.pose.x - this.keyPose.x, this.pose.y - this.keyPose.y, 2);
       pose = { x: this.keyPose.x + rel.dx, y: this.keyPose.y + rel.dy };
-      // Lost (a big jerk) or far from the key: start again from this frame.
       if (rel.err > LOST_ERR || Math.abs(rel.dx) > REKEY || Math.abs(rel.dy) > REKEY) {
-        const jump = estimateShift(this.hist[this.hist.length - 1] ?? gray, gray, w, h);
-        pose = { x: this.pose.x + jump.dx, y: this.pose.y + jump.dy };
-        this.key = gray.slice();
-        this.keyPose = pose;
+        // Far from the key but still matching it: that match is absolute, keep it. Lost (a big jerk):
+        // all we have is the step from the last frame.
+        if (rel.err > LOST_ERR) {
+          const jump = estimateShift(this.raw[this.raw.length - 1] ?? gray, gray, w, h);
+          pose = { x: this.pose.x + jump.dx, y: this.pose.y + jump.dy };
+        }
+        pose = this.rekey(gray, pose);
       }
     } else {
       this.key = gray.slice();
       this.keyPose = pose;
+      this.keys = [{ img: this.key, pose }];
     }
     this.shift = { dx: pose.x - this.pose.x, dy: pose.y - this.pose.y };
     this.pose = pose;
@@ -448,12 +457,36 @@ export class LedFinder {
       .map(({ x, y, r, blinks, last, times }) => ({ x, y, r, blinks, last, times: steady(times, this.frameDt) ?? [...times] }));
   }
 
+  /** A new key near `est`: an earlier key frame that still matches here, or this frame. Returns the pose. */
+  private rekey(gray: Uint8Array, est: { x: number; y: number }): { x: number; y: number } {
+    const { w, h } = this;
+    let best: { k: KeyFrame; dx: number; dy: number; err: number } | null = null;
+    for (const k of this.keys) {
+      const ex = est.x - k.pose.x;
+      const ey = est.y - k.pose.y;
+      if (Math.abs(ex) > REKEY - 2 || Math.abs(ey) > REKEY - 2) continue;
+      const r = shiftAround(k.img, gray, w, h, ex, ey, 2);
+      if (r.err <= LOST_ERR && (!best || r.err < best.err)) best = { k, ...r };
+    }
+    if (best) {
+      this.key = best.k.img;
+      this.keyPose = best.k.pose;
+      return { x: best.k.pose.x + best.dx, y: best.k.pose.y + best.dy };
+    }
+    this.key = gray.slice();
+    this.keyPose = est;
+    this.keys.push({ img: this.key, pose: est });
+    if (this.keys.length > MAX_KEYS) this.keys.shift();
+    return est;
+  }
+
   reset(): void {
     this.cands = [];
     this.hist = [];
     this.raw = [];
     this.poses = [];
     this.key = null;
+    this.keys = [];
     this.pose = { x: 0, y: 0 };
     this.events = [];
     this.times = [];

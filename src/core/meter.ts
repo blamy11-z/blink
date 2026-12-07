@@ -66,7 +66,10 @@ export class Meter {
     const v = sampleRoi(gray, this.w, this.h, roi);
     const blink = this.detector.push(t, v);
     if (blink !== null) {
-      this.roi = recenter(gray, this.w, this.h, roi);
+      // Back onto the LED the finder sees (it lines frames up, so a moving hand doesn't smear it). Only
+      // without one, the brightest spot here: right after a blink taken mid-motion that can be off by pixels.
+      const near = this.nearest(roi.x, roi.y, 3);
+      this.roi = near ? { ...roiFor(near), r: roi.r } : recenter(gray, this.w, this.h, roi);
       this.take(blink);
     }
     return blink;
