@@ -351,20 +351,20 @@ p {
 .status {
   position: absolute;
   left: 10px;
-  right: 10px;
   bottom: 10px;
+  max-width: calc(100% - 20px);
+  box-sizing: border-box;
   margin: 0;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: 10px;
-  background: rgba(20, 19, 17, 0.72);
+  background: rgba(20, 19, 17, 0.8);
   color: #fff;
   font-size: 15px;
   font-weight: 500;
-  backdrop-filter: blur(4px);
 }
 
-.status[data-state='locked'] {
-  background: rgba(20, 19, 17, 0.5);
+.status:empty {
+  display: none;
 }
 
 .zoom {
