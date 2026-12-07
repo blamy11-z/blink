@@ -134,7 +134,8 @@ export class PowerEstimator {
     const waited = now - last;
     if (waited <= 0) return null;
     const typical = this.typicalInterval();
-    if (typical !== null && waited <= typical) return null;
+    // A blink is counted a few frames after it happens, and a frame can drop: a little late is normal.
+    if (typical !== null && waited <= typical * 1.1 + 6 * this.frameDt) return null;
     return wattsFromInterval(waited, this.imp);
   }
 
