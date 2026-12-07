@@ -21,7 +21,7 @@ const peek = (page: import('@playwright/test').Page) =>
 
 test('asks which light, then reads the one tapped', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Start at my meter' }).click();
+  await page.getByRole('button', { name: 'Start at my meter' }).first().click();
   await page.getByRole('button', { name: 'Open the camera' }).click();
   await expect(page.locator('.status')).toHaveText(/Two lights blink here/, { timeout: 60_000 });
   await page.screenshot({ path: 'test-results/camera-two-leds.png' });

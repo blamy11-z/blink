@@ -1,10 +1,4 @@
 @import '@fontsource-variable/bricolage-grotesque/wdth.css';
-@import '@fontsource-variable/archivo/wdth.css';
-@import '@fontsource/barlow/400.css';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
-@import '@fontsource/barlow-condensed/600.css';
-@import '@fontsource/barlow-condensed/700.css';
 
 .visually-hidden {
   position: absolute !important;
@@ -709,14 +703,10 @@ p {
   }
 }
 
-/* ---------- shared pieces the looks paint ---------- */
+/* ---------- shared pictures ---------- */
 .intro {
   display: flex;
   flex-direction: column;
-}
-
-.results-label {
-  display: none;
 }
 
 .setup-art {
@@ -790,4 +780,16 @@ p {
   95% {
     opacity: 0.15;
   }
+}
+
+/* Number fields: no spinner arrows (people type the number from their meter). */
+input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }

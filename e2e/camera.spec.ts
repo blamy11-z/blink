@@ -21,7 +21,7 @@ const watts = (page: import('@playwright/test').Page) =>
 
 test('finds the light on its own and reads 1200 W within 3 %', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Start at my meter' }).click();
+  await page.getByRole('button', { name: 'Start at my meter' }).first().click();
   await page.getByRole('button', { name: '1,000' }).click();
   await page.getByRole('button', { name: 'Open the camera' }).click();
   await expect(page.locator('.status')).toHaveText('Reading the light', { timeout: 40_000 });
@@ -34,7 +34,7 @@ test('finds the light on its own and reads 1200 W within 3 %', async ({ page }) 
 
 test('hunt with a real camera: a step with no change says so', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Start at my meter' }).click();
+  await page.getByRole('button', { name: 'Start at my meter' }).first().click();
   await page.getByRole('button', { name: 'Open the camera' }).click();
   await expect.poll(() => watts(page), { timeout: 40_000 }).not.toBeNull();
   await page.getByRole('button', { name: 'Start the hunt' }).click();

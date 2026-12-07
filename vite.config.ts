@@ -2,11 +2,6 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  build: {
-    rollupOptions: {
-      input: { main: 'index.html', looks: 'looks.html' },
-    },
-  },
   // GitHub Pages serves the app from /blink/.
   base: process.env.BASE ?? '/blink/',
   plugins: [
@@ -17,8 +12,8 @@ export default defineConfig({
         name: 'Blink — standby hunter',
         short_name: 'Blink',
         description: 'Read your electricity meter light with your phone and find what uses power on standby.',
-        theme_color: '#f2eee5',
-        background_color: '#f2eee5',
+        theme_color: '#0b111c',
+        background_color: '#0e1522',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
@@ -29,9 +24,6 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // The comparison page is its own page, not the app shell.
-        navigateFallbackDenylist: [/looks.html/],
-        ignoreURLParametersMatching: [/^utm_/, /^look$/, /^v$/],
       },
     }),
   ],

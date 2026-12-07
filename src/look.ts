@@ -1,30 +1,5 @@
-/**
- * Three visual directions, one app. ?look=night|label|cabinet picks one (remembered), so they can be compared
- * side by side (looks.html). Each look is CSS (src/looks/*.css, scoped by html[data-look]) plus its own first
- * screen picture, built here.
- */
+/** Pictures: the meter face and the torch-lit first screen. Colours come from CSS variables (theme.css). */
 import { sevenSvg } from './seven';
-
-export type Look = 'night' | 'label' | 'cabinet';
-export const LOOKS: Look[] = ['night', 'label', 'cabinet'];
-
-export function pickLook(): Look {
-  const q = new URLSearchParams(location.search).get('look');
-  let l = (LOOKS as string[]).includes(q ?? '') ? (q as Look) : null;
-  try {
-    if (l) {
-      // The comparison page shows all three in frames: only a top-level visit remembers its pick.
-      if (window === window.top) localStorage.setItem('blink.look', l);
-    } else {
-      l = (localStorage.getItem('blink.look') as Look | null) ?? null;
-    }
-  } catch {
-    /* private mode */
-  }
-  const look = l && LOOKS.includes(l) ? l : 'night';
-  document.documentElement.dataset.look = look;
-  return look;
-}
 
 function el(html: string): HTMLElement {
   const t = document.createElement('template');
@@ -88,83 +63,8 @@ function nightHero(): HTMLElement {
   </div>`);
 }
 
-/** Label: your home at night as an energy label, the arrow settling on its class. */
-const CLASSES: [string, string][] = [
-  ['A', '#1a9641'],
-  ['B', '#52b151'],
-  ['C', '#a6d96a'],
-  ['D', '#ffe14a'],
-  ['E', '#fdae61'],
-  ['F', '#f46d43'],
-  ['G', '#d7191c'],
-];
-
-/**
- * Night-time whole-home load → class A–G. Bands are ours (no official scale exists for this): most homes
- * idle at 50–150 W at night, so the middle of the scale sits there.
- */
-export function nightClass(watts: number): number {
-  const bands = [25, 40, 60, 85, 115, 160];
-  const i = bands.findIndex((b) => watts < b);
-  return i === -1 ? 6 : i;
-}
-
-export function energyLabel(watts: number, after?: number): HTMLElement {
-  const cls = nightClass(watts);
-  // Same class before and after: one arrow is enough.
-  const afterCls = after === undefined || nightClass(after) === cls ? null : nightClass(after);
-  if (after !== undefined && afterCls === null) return energyLabel(after);
-  const rows = CLASSES.map(
-    ([l, c], i) => `
-      <div class="el-row" style="--w:${38 + i * 9}%;--c:${c}">
-        <span class="el-bar">${l}</span>
-        ${i === cls ? `<span class="el-arrow${afterCls !== null ? ' was' : ''}" style="--row:${i}">${afterCls !== null ? '' : `${Math.round(watts)} W`}</span>` : ''}
-        ${afterCls !== null && i === afterCls ? `<span class="el-arrow" style="--row:${i}">${Math.round(after!)} W</span>` : ''}
-      </div>`,
-  ).join('');
-  return el(`
-  <figure class="energy-label">
-    <figcaption><b>Your home</b><span>at 3 a.m.</span></figcaption>
-    <div class="el-rows">${rows}</div>
-    <div class="el-foot"><b>${Math.round(((after ?? watts) * 8760) / 1000).toLocaleString('en')}</b><span>kWh/year</span></div>
-  </figure>`);
-}
-
-/** Cabinet: the meter module on a DIN rail, next to breakers that flip off one by one. */
-function cabinetHero(): HTMLElement {
-  const devices = ['TV', 'GAMES', 'WIFI', 'HIFI', 'PC'];
-  return el(`
-  <div class="hero hero-cabinet" aria-hidden="true">
-    <div class="enclosure">
-      <div class="vents"></div>
-      <div class="rail">
-        <div class="din-meter">
-          <span class="dm-lcd">${sevenSvg('151', 4, 'var(--lcd-ink)', 'var(--lcd-ghost)')}<i>W</i></span>
-          <span class="dm-led"></span>
-          <span class="dm-imp">1000 imp/kWh</span>
-        </div>
-        ${devices
-          .map(
-            (d, i) => `
-          <div class="breaker" style="--i:${i}">
-            <span class="dymo">${d}</span>
-            <span class="toggle"><i></i></span>
-            <span class="rating">C10</span>
-          </div>`,
-          )
-          .join('')}
-      </div>
-    </div>
-  </div>`);
-}
-
-export function hero(look: Look): HTMLElement {
-  if (look === 'label') {
-    const wrap = el(`<div class="hero hero-label" aria-hidden="true"></div>`);
-    wrap.append(energyLabel(57));
-    return wrap;
-  }
-  return look === 'cabinet' ? cabinetHero() : nightHero();
+export function hero(): HTMLElement {
+  return nightHero();
 }
 
 /** The picture on the "find the light" screen: the meter face, any look. */

@@ -7,7 +7,7 @@ const watts = (page: import('@playwright/test').Page) =>
 test('demo house: read the meter, hunt two devices, see the year', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /using power while you sleep/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Try the demo house' }).click();
+  await page.getByRole('button', { name: 'Try the demo house' }).first().click();
 
   // The detector finds the drawn LED on its own and reads 92 + 59 = 151 W.
   await expect(page.locator('.status')).toHaveText('Reading the light', { timeout: 30_000 });

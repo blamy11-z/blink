@@ -1,0 +1,677 @@
+/*
+ * Look: 3 a.m., a dark hallway, a phone torch on the meter. Deep blue night, warm torch light, the red LED.
+ * One memorable thing: the torch-lit meter on the first screen. Everything else stays quiet and dark.
+ */
+@property --tx {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --ty {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 44%;
+}
+
+:root {
+  --paper: #0e1522;
+  --paper-2: #162033;
+  --ink: #edf0f5;
+  --muted: #8f9bb1;
+  --line: #243149;
+  --lcd: #c3d19c;
+  --lcd-ink: #1a2412;
+  --lcd-ghost: rgba(26, 36, 18, 0.09);
+  --led: #ff4635;
+  --warm: #ffe2a0;
+  --btn-ink: #ffe2a0;
+  --btn-paper: #1b1406;
+  --field: #131d2e;
+  --green: #a9e3a1;
+  --font: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-num: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --radius: 18px;
+
+  --m-body: #c9c5ba;
+  --m-body-hi: #e4e0d5;
+  --m-edge: #9a968b;
+  --m-bezel: #34372f;
+  --m-lcd: #9fb087;
+  --m-lcd-ink: #1c2617;
+  --m-lcd-ghost: rgba(28, 38, 23, 0.08);
+  --m-ink: #46433c;
+  --m-led-off: #4b1812;
+  --m-led-on: #ff3b2a;
+  --m-led-ring: #27231f;
+  --m-port: #1d1b19;
+  --m-cover: #b8b4a8;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+h1 {
+  font-size: 44px;
+  line-height: 1.02;
+  font-weight: 700;
+  font-stretch: 92%;
+  letter-spacing: -0.025em;
+  margin: 22px 0 14px;
+}
+
+h2 {
+  font-weight: 700;
+  font-stretch: 94%;
+  letter-spacing: -0.015em;
+}
+
+.brand {
+  position: absolute;
+  z-index: 2;
+  top: max(20px, env(safe-area-inset-top));
+  left: 20px;
+  margin: 0;
+  color: #f3e6c8;
+}
+
+.brand-dot {
+  background: var(--led);
+  box-shadow: 0 0 12px 2px rgba(255, 70, 53, 0.55);
+}
+
+.lead {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* --- the torch-lit meter --- */
+.hero-night {
+  order: -1;
+  position: relative;
+  height: min(118vw, 460px);
+  margin: calc(-1 * max(20px, env(safe-area-inset-top))) -20px 0;
+  overflow: hidden;
+  background: #0b111c;
+}
+
+.hero-night .torch-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-night .wall {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 60% at 50% 120%, #0e1522 30%, transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 9px),
+    linear-gradient(#28354d, #1c2638);
+}
+
+.hero-night .meter-wrap {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: min(64%, 290px);
+  transform: translate(-50%, -50%) rotate(-1.2deg);
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.55));
+}
+
+/* The red flash lights up the meter around the LED. */
+.hero-night .meter-wrap::after {
+  content: '';
+  position: absolute;
+  left: 75%;
+  top: 42%;
+  width: 120%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 60, 40, 0.42), rgba(255, 60, 40, 0.12) 40%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: mf-bloom 2.4s infinite;
+  pointer-events: none;
+}
+
+/* Darkness everywhere but where the torch points; the torch wavers like a hand holding it. */
+.hero-night .dark {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at var(--tx) var(--ty), rgba(255, 226, 160, 0.16) 0, rgba(255, 226, 160, 0.06) 17%, transparent 30%),
+    radial-gradient(circle at var(--tx) var(--ty), transparent 0, transparent 21%, rgba(6, 10, 17, 0.62) 33%, rgba(6, 10, 17, 0.95) 52%);
+  animation: torch 9s ease-in-out infinite alternate;
+}
+
+.hero-night::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 30%;
+  background: linear-gradient(transparent, var(--paper));
+}
+
+@keyframes torch {
+  0% {
+    --tx: 47%;
+    --ty: 46%;
+  }
+  22% {
+    --tx: 53%;
+    --ty: 42%;
+  }
+  41% {
+    --tx: 56%;
+    --ty: 47%;
+  }
+  63% {
+    --tx: 49%;
+    --ty: 50%;
+  }
+  82% {
+    --tx: 52%;
+    --ty: 43%;
+  }
+  100% {
+    --tx: 58%;
+    --ty: 45%;
+  }
+}
+
+.intro h1 {
+  margin-top: -36px;
+  position: relative;
+  z-index: 1;
+}
+
+/* --- controls --- */
+.btn {
+  border-radius: 999px;
+  border-color: #3a4a66;
+}
+
+.btn.primary {
+  box-shadow: 0 0 0 1px rgba(255, 226, 160, 0.2), 0 10px 40px -12px rgba(255, 226, 160, 0.55);
+}
+
+.btn.quiet {
+  border-color: transparent;
+}
+
+.facts {
+  border: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.facts li {
+  border: 0;
+  padding: 10px 0 10px 22px;
+  position: relative;
+  color: var(--muted);
+}
+
+.facts li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 19px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--led);
+  box-shadow: 0 0 8px rgba(255, 70, 53, 0.7);
+}
+
+.facts b {
+  color: var(--ink);
+}
+
+.chip {
+  border-color: #2c3a54;
+}
+
+.chip.on {
+  background: var(--warm);
+  border-color: var(--warm);
+  color: #1b1406;
+}
+
+.setup-art {
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.5));
+}
+
+/* --- live --- */
+.finder {
+  background: #070b12;
+  box-shadow: 0 0 0 1px #223049;
+}
+
+.lcd {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.12),
+    0 0 48px -6px rgba(195, 209, 156, 0.35);
+}
+
+.tally div,
+.switch {
+  background: var(--paper-2);
+  border-color: transparent;
+}
+
+.switch.on {
+  box-shadow: inset 0 0 0 1px #2b3954;
+}
+
+.dots span {
+  border-color: var(--warm);
+}
+
+.dots span.on {
+  background: var(--warm);
+  box-shadow: 0 0 10px rgba(255, 226, 160, 0.6);
+}
+
+/* --- results --- */
+.big-seg {
+  color: var(--warm);
+  filter: drop-shadow(0 0 18px rgba(255, 226, 160, 0.35));
+}
+
+.year div {
+  box-shadow: 0 0 36px -10px rgba(195, 209, 156, 0.4);
+}
+
+/* ---------- below the first screen ---------- */
+.land {
+  margin-top: 72px;
+}
+
+.land h2 {
+  font-size: 32px;
+  line-height: 1.05;
+  margin: 0 0 14px;
+}
+
+.land > p {
+  color: var(--muted);
+}
+
+.land a {
+  color: var(--warm);
+  text-underline-offset: 3px;
+}
+
+/* How it works: a real sequence, so numbered. */
+.steps ol {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+  display: grid;
+  gap: 26px;
+  counter-reset: step;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 18px;
+  align-items: start;
+  counter-increment: step;
+}
+
+.steps h3 {
+  margin: 2px 0 6px;
+  font-size: 20px;
+}
+
+.steps h3::before {
+  content: counter(step);
+  color: var(--warm);
+  margin-right: 10px;
+  font-weight: 700;
+}
+
+.steps p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.steps p b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step-pic {
+  width: 92px;
+  height: 92px;
+  border-radius: 18px;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.pic-led {
+  background: linear-gradient(var(--m-body-hi), var(--m-body));
+  align-content: center;
+  gap: 8px;
+}
+
+.pl-led {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--m-led-off);
+  box-shadow: 0 0 0 4px var(--m-led-ring);
+  animation: pl-blink 2.4s infinite;
+}
+
+@keyframes pl-blink {
+  0%,
+  86%,
+  100% {
+    background: var(--m-led-off);
+  }
+  88%,
+  91% {
+    background: var(--m-led-on);
+    box-shadow:
+      0 0 0 4px var(--m-led-ring),
+      0 0 22px 8px rgba(255, 59, 42, 0.65);
+  }
+}
+
+.pl-text {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--m-ink);
+}
+
+.pic-phone {
+  background: var(--paper-2);
+}
+
+.pp-screen {
+  width: 52px;
+  height: 78px;
+  border: 3px solid #3a4a66;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #0a0f18;
+}
+
+.pp-lcd {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  background: var(--lcd);
+  color: var(--lcd-ink);
+  border-radius: 4px;
+  padding: 4px 4px 3px;
+  line-height: 0;
+  box-shadow: 0 0 14px -2px rgba(195, 209, 156, 0.5);
+}
+
+.pp-lcd svg {
+  height: 13px;
+  width: auto;
+}
+
+.pp-lcd i {
+  font: normal 700 7px/1 var(--font);
+}
+
+.pic-list {
+  background: var(--paper-2);
+  align-content: center;
+  gap: 7px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+
+.pic-list span {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  width: 78px;
+}
+
+.pic-list i {
+  font-style: normal;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pic-list b {
+  color: var(--green);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Blinks → watts toy. */
+.toy-box {
+  margin-top: 18px;
+  background: var(--paper-2);
+  border-radius: var(--radius);
+  padding: 20px 18px 16px;
+  display: grid;
+  gap: 16px;
+}
+
+.toy-meter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(var(--m-body-hi), var(--m-body));
+  color: var(--m-ink);
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.toy-led {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--m-led-off);
+  box-shadow: 0 0 0 5px var(--m-led-ring);
+}
+
+.toy-led.on {
+  animation: toy-flash 0.35s ease-out;
+}
+
+@keyframes toy-flash {
+  0%,
+  30% {
+    background: var(--m-led-on);
+    box-shadow:
+      0 0 0 5px var(--m-led-ring),
+      0 0 28px 10px rgba(255, 59, 42, 0.7);
+  }
+  100% {
+    background: var(--m-led-off);
+  }
+}
+
+.toy-lcd {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+  background: var(--lcd);
+  color: var(--lcd-ink);
+  border-radius: 12px;
+  padding: 12px 16px;
+  line-height: 0;
+  box-shadow: 0 0 40px -8px rgba(195, 209, 156, 0.35);
+}
+
+.toy-seg svg {
+  height: 54px;
+  width: auto;
+}
+
+.toy-lcd i {
+  font: normal 700 22px/1 var(--font);
+  margin-bottom: 2px;
+}
+
+.toy-range input {
+  width: 100%;
+  accent-color: var(--warm);
+  height: 32px;
+}
+
+.toy-math {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Why it matters. */
+.why-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.why-lcd {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  background: var(--lcd);
+  color: var(--lcd-ink);
+  border-radius: 12px;
+  padding: 12px 12px 10px;
+  line-height: 0;
+  box-shadow: 0 0 40px -8px rgba(195, 209, 156, 0.35);
+}
+
+.why-lcd svg {
+  height: 44px;
+  width: auto;
+}
+
+.why-lcd i {
+  font: normal 700 16px/1 var(--font);
+}
+
+.why-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.why-card b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.why-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 22px 0 8px;
+}
+
+.why-pair div {
+  background: var(--paper-2);
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 4px;
+}
+
+.why-pair b {
+  font-size: 26px;
+  font-weight: 700;
+  font-stretch: 92%;
+  color: var(--warm);
+}
+
+.why-pair div:last-child b {
+  color: var(--green);
+}
+
+.why-pair span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.why-src {
+  font-size: 14px;
+}
+
+/* Questions. */
+.faq details {
+  border-bottom: 1px solid var(--line);
+}
+
+.faq details:first-of-type {
+  border-top: 1px solid var(--line);
+}
+
+.faq summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 16px 34px 16px 0;
+  font-weight: 600;
+  font-size: 17px;
+  position: relative;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--warm);
+  border-bottom: 2px solid var(--warm);
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 0.2s;
+}
+
+.faq details[open] summary::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
+
+.faq summary:focus-visible {
+  outline: 3px solid var(--led);
+  outline-offset: 2px;
+}
+
+.faq details p {
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+
+/* The end. */
+.end {
+  padding-bottom: 20px;
+}
+
+.end .foot {
+  margin-top: 28px;
+  font-size: 14px;
+  color: var(--muted);
+}

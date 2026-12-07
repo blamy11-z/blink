@@ -1,8 +1,7 @@
 import './style.css';
-import './looks/night.css';
-import './looks/label.css';
-import './looks/cabinet.css';
-import { energyLabel, hero, pickLook, setupArt } from './look';
+import './theme.css';
+import { landing } from './landing';
+import { hero, setupArt } from './look';
 import { Hunt, type StepResult } from './core/hunt';
 import { Meter } from './core/meter';
 import { PowerEstimator } from './core/power';
@@ -81,8 +80,6 @@ async function keepAwake() {
   }
 }
 
-const look = pickLook();
-
 // ---------- screens ----------
 function show(...nodes: Node[]) {
   app.replaceChildren(...nodes);
@@ -111,9 +108,9 @@ function intro() {
       h(
         'p',
         { class: 'lead' },
-        'Your electricity meter has a small light that blinks every time you use a bit of energy. Point your phone at it: Blink turns the blinks into watts for your whole home. Then switch things off one by one and see what each was costing you.',
+        "Your meter's little light blinks for every bit of energy your home uses. Blink reads it with your phone camera, then helps you find what keeps drawing power while you sleep, and what it costs.",
       ),
-      hero(look),
+      hero(),
       h(
         'div',
         { class: 'actions' },
@@ -121,12 +118,9 @@ function intro() {
         h('button', { class: 'btn', onclick: () => startDemo() }, 'Try the demo house'),
         hasFound && h('button', { class: 'btn quiet', onclick: () => results() }, 'My results'),
       ),
-      h(
-        'ul',
-        { class: 'facts' },
-        h('li', {}, h('b', {}, 'No gadgets. '), 'Just the phone camera and the light on your meter.'),
-        h('li', {}, h('b', {}, 'Private. '), 'The camera picture never leaves your phone.'),
-        h('li', {}, h('b', {}, 'Real numbers. '), 'Each blink is a fixed bit of energy, so the watts are measured, not guessed.'),
+      ...landing(
+        () => setup(),
+        () => startDemo(),
       ),
     ),
   );
@@ -690,7 +684,6 @@ function results() {
         h('button', { class: 'back', onclick: () => intro(), 'aria-label': 'Back' }, '←'),
         h('p', { class: 'eyebrow' }, 'Standby you can cut'),
         h('p', { class: 'big', 'aria-label': `${fmtW(watts)} watts` }, h('span', { class: 'big-seg', html: sevenSvg(fmtW(watts), Math.max(2, fmtW(watts).replace('.', '').length)) }), h('span', { class: 'visually-hidden' }, fmtW(watts)), h('span', { class: 'unit' }, ' W')),
-        hunt.start && watts > 0 ? h('div', { class: 'results-label' }, energyLabel(hunt.start, Math.max(0, hunt.start - watts))) : false,
         h('p', { class: 'lead' }, 'Running all day, every day, that adds up to:'),
         h(
           'div',

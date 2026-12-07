@@ -29,10 +29,10 @@ export async function drawCard(d: ShareData): Promise<HTMLCanvasElement> {
   x.arc(110, 130, 48, 0, Math.PI * 2);
   x.fill();
   x.fillStyle = '#1e1c18';
-  x.font = '600 46px "IBM Plex Sans", sans-serif';
+  x.font = '600 46px "Bricolage Grotesque Variable", sans-serif';
   x.fillText('Blink', 180, 146);
 
-  x.font = '500 54px "IBM Plex Sans", sans-serif';
+  x.font = '500 54px "Bricolage Grotesque Variable", sans-serif';
   x.fillText('My home was wasting', 90, 330);
 
   // LCD panel with the watts.
@@ -43,18 +43,18 @@ export async function drawCard(d: ShareData): Promise<HTMLCanvasElement> {
   sevenCanvas(x, value, 800 - sevenWidth(value, 120), 430, 120, '#1f2a1c');
   x.fillStyle = '#1f2a1c';
   x.textAlign = 'right';
-  x.font = '600 80px "IBM Plex Sans", sans-serif';
+  x.font = '600 80px "Bricolage Grotesque Variable", sans-serif';
   x.fillText('W', 930, 610);
   x.textAlign = 'left';
 
   x.fillStyle = '#1e1c18';
-  x.font = '500 54px "IBM Plex Sans", sans-serif';
+  x.font = '500 54px "Bricolage Grotesque Variable", sans-serif';
   x.fillText('on standby. Found it, switched it off.', 90, 790);
 
-  x.font = '600 64px "IBM Plex Sans", sans-serif';
+  x.font = '600 64px "Bricolage Grotesque Variable", sans-serif';
   const row = [`${Math.round(d.kwh)} kWh`, d.money, `${Math.round(d.co2)} kg CO₂`];
   row.forEach((t, i) => x.fillText(t, 90, 930 + i * 90));
-  x.font = '400 40px "IBM Plex Sans", sans-serif';
+  x.font = '400 40px "Bricolage Grotesque Variable", sans-serif';
   x.fillStyle = '#6b665c';
   x.fillText('saved every year', 90, 1210);
   const top = d.devices
