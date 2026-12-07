@@ -1,7 +1,10 @@
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource-variable/bricolage-grotesque/wdth.css';
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
 
 .visually-hidden {
   position: absolute !important;
@@ -27,23 +30,10 @@
   --btn-paper: #f2eee5;
   --field: #fbf9f4;
   --green: #2c5c2a;
+  --font: system-ui, sans-serif;
+  --font-num: system-ui, sans-serif;
+  --radius-s: 12px;
   color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #171614;
-    --paper-2: #23211e;
-    --ink: #eee8da;
-    --muted: #a39d90;
-    --line: #37342f;
-    --lcd: #a7b394;
-    --lcd-ink: #1b2418;
-    --btn-ink: #eee8da;
-    --btn-paper: #171614;
-    --field: #1f1d1a;
-    --green: #9fd39a;
-  }
 }
 
 * {
@@ -55,7 +45,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 400 17px/1.5 'IBM Plex Sans', system-ui, sans-serif;
+  font: 400 17px/1.5 var(--font);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -132,28 +122,6 @@ p {
   }
 }
 
-.art-box {
-  background: var(--paper-2);
-  border-radius: var(--radius);
-  padding: 18px 28px;
-  margin: 18px 0 22px;
-}
-
-.art-box.small {
-  padding: 10px 50px;
-}
-
-.art-box svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.art-led,
-.art-glow {
-  animation: blink 2.6s infinite;
-}
-
 .actions {
   display: flex;
   flex-direction: column;
@@ -176,7 +144,7 @@ p {
   border: 1.5px solid var(--ink);
   background: transparent;
   color: var(--ink);
-  font: 600 17px/1 'IBM Plex Sans', sans-serif;
+  font: 600 17px/1 var(--font);
   padding: 16px 18px;
   border-radius: 12px;
   cursor: pointer;
@@ -245,7 +213,7 @@ p {
   border: 1.5px solid var(--line);
   background: var(--field);
   color: var(--ink);
-  font: 500 16px 'IBM Plex Mono', ui-monospace, monospace;
+  font: 500 16px var(--font-num);
   padding: 10px 14px;
   border-radius: 999px;
   cursor: pointer;
@@ -254,7 +222,7 @@ p {
 
 .panel .chip,
 .results .chip {
-  font-family: 'IBM Plex Sans', sans-serif;
+  font-family: var(--font);
 }
 
 .chip.on {
@@ -264,7 +232,7 @@ p {
 }
 
 .input {
-  font: 500 16px 'IBM Plex Sans', sans-serif;
+  font: 500 16px var(--font);
   padding: 11px 14px;
   border: 1.5px solid var(--line);
   border-radius: 12px;
@@ -317,7 +285,7 @@ p {
 }
 
 .bar-imp {
-  font: 500 13px 'IBM Plex Mono', monospace;
+  font: 500 13px var(--font-num);
   color: var(--muted);
 }
 
@@ -375,7 +343,7 @@ p {
   border-radius: 999px;
   background: rgba(20, 19, 17, 0.6);
   color: #fff;
-  font: 600 14px 'IBM Plex Mono', monospace;
+  font: 600 14px var(--font-num);
   padding: 8px 12px;
 }
 
@@ -396,7 +364,7 @@ p {
   display: grid;
   place-content: center;
   gap: 2px;
-  font: 600 32px 'IBM Plex Sans', sans-serif;
+  font: 600 32px var(--font);
   touch-action: manipulation;
   cursor: pointer;
 }
@@ -463,7 +431,7 @@ p {
 }
 
 .lcd-unit {
-  font: 600 26px 'IBM Plex Sans', sans-serif;
+  font: 600 26px var(--font);
   align-self: flex-end;
   margin-bottom: 4px;
 }
@@ -510,7 +478,7 @@ p {
 }
 
 .tally b {
-  font: 600 22px 'IBM Plex Mono', monospace;
+  font: 600 22px var(--font-num);
 }
 
 .tally .found {
@@ -589,7 +557,7 @@ p {
 }
 
 .result-big {
-  font: 600 44px 'IBM Plex Mono', monospace;
+  font: 600 44px var(--font-num);
   margin: 18px 0 2px;
   color: var(--green);
 }
@@ -609,7 +577,7 @@ p {
 }
 
 .found-list b {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-num);
 }
 
 /* ---------- results ---------- */
@@ -633,7 +601,7 @@ p {
 }
 
 .big .unit {
-  font: 600 34px 'IBM Plex Sans', sans-serif;
+  font: 600 34px var(--font);
 }
 
 .year {
@@ -652,7 +620,7 @@ p {
 
 .year b {
   display: block;
-  font: 600 21px 'IBM Plex Mono', monospace;
+  font: 600 21px var(--font-num);
   word-break: break-word;
 }
 
@@ -700,7 +668,7 @@ p {
 
 .devices .w,
 .devices .m {
-  font: 500 15px 'IBM Plex Mono', monospace;
+  font: 500 15px var(--font-num);
 }
 
 .devices .m {
@@ -733,9 +701,93 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .brand-dot,
-  .art-led,
-  .art-glow {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- shared pieces the looks paint ---------- */
+.intro {
+  display: flex;
+  flex-direction: column;
+}
+
+.results-label {
+  display: none;
+}
+
+.setup-art {
+  width: 62%;
+  margin: 8px auto 18px;
+}
+
+.meter-face {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.meter-face text {
+  font-family: var(--font);
+}
+
+.mf-text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--m-ink);
+}
+
+.mf-faint {
+  font-size: 9.5px;
+  fill: var(--m-ink);
+  opacity: 0.7;
+}
+
+.mf-small {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mf-label {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--m-ink);
+}
+
+.mf-led {
+  animation: mf-led 2.4s infinite;
+}
+
+.mf-bloom {
+  opacity: 0;
+  animation: mf-bloom 2.4s infinite;
+}
+
+@keyframes mf-led {
+  0%,
+  86%,
+  100% {
+    fill: var(--m-led-off);
+  }
+  88%,
+  91% {
+    fill: var(--m-led-on);
+  }
+}
+
+@keyframes mf-bloom {
+  0%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  88% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0.15;
   }
 }

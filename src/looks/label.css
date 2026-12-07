@@ -1,0 +1,322 @@
+/*
+ * Label: the energy label everyone knows from fridges and washing machines, A to G. Your home at night gets
+ * one. White paper, black rules, condensed heavy figures; colour only where the label has it: the bands.
+ */
+:root[data-look='label'] {
+  --paper: #ffffff;
+  --paper-2: #f1f2ef;
+  --ink: #000000;
+  --muted: #55595c;
+  --line: #000000;
+  --lcd: #ffffff;
+  --lcd-ink: #000000;
+  --lcd-ghost: rgba(0, 0, 0, 0.05);
+  --led: #d7191c;
+  --btn-ink: #000000;
+  --btn-paper: #ffffff;
+  --field: #ffffff;
+  --green: #1a9641;
+  --font: 'Archivo Variable', system-ui, sans-serif;
+  --font-num: 'Archivo Variable', system-ui, sans-serif;
+  --radius: 8px;
+
+  --m-body: #ecece8;
+  --m-body-hi: #fbfbf9;
+  --m-edge: #b9bab4;
+  --m-bezel: #2b2b2b;
+  --m-lcd: #b7c2a4;
+  --m-lcd-ink: #121a0e;
+  --m-lcd-ghost: rgba(18, 26, 14, 0.07);
+  --m-ink: #2b2b2b;
+  --m-led-off: #5b1a15;
+  --m-led-on: #ff2a1c;
+  --m-led-ring: #222;
+  --m-port: #222;
+  --m-cover: #e0e0db;
+}
+
+[data-look='label'] body {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-look='label'] h1 {
+  font-size: 50px;
+  line-height: 0.95;
+  font-weight: 800;
+  font-stretch: 68%;
+  letter-spacing: -0.01em;
+  margin: 6px 0 20px;
+}
+
+[data-look='label'] h2 {
+  font-weight: 800;
+  font-stretch: 72%;
+  font-size: 32px;
+  line-height: 1;
+}
+
+[data-look='label'] h3 {
+  font-weight: 800;
+  font-stretch: 80%;
+  font-size: 21px;
+}
+
+[data-look='label'] .brand {
+  font-weight: 800;
+  font-stretch: 80%;
+  font-size: 20px;
+  margin-bottom: 18px;
+}
+
+[data-look='label'] .brand-dot {
+  box-shadow: none;
+}
+
+[data-look='label'] .intro .hero-label {
+  order: 2;
+}
+
+[data-look='label'] .intro .lead {
+  order: 3;
+  margin-top: 18px;
+}
+
+[data-look='label'] .intro .actions {
+  order: 4;
+}
+
+[data-look='label'] .intro .facts {
+  order: 5;
+}
+
+/* --- the label --- */
+.energy-label {
+  margin: 0;
+  border: 3px solid #000;
+  border-radius: 6px;
+  padding: 0;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  background: #fff;
+  color: #000;
+}
+
+.energy-label figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 14px 8px;
+  border-bottom: 3px solid #000;
+  font-stretch: 75%;
+}
+
+.energy-label figcaption b {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.energy-label figcaption span {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.el-rows {
+  display: grid;
+  gap: 6px;
+  padding: 14px 0 14px 14px;
+}
+
+.el-row {
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+
+.el-bar {
+  width: var(--w);
+  height: 100%;
+  background: var(--c);
+  clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 50%, calc(100% - 15px) 100%, 0 100%);
+  color: #fff;
+  font-weight: 800;
+  font-stretch: 75%;
+  font-size: 22px;
+  line-height: 30px;
+  padding-left: 10px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+.el-arrow {
+  margin-left: auto;
+  height: 36px;
+  min-width: 96px;
+  background: #000;
+  color: #fff;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 50%);
+  font-weight: 800;
+  font-stretch: 70%;
+  font-size: 24px;
+  line-height: 36px;
+  text-align: right;
+  padding: 0 12px 0 22px;
+  animation: el-arrive 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both;
+}
+
+/* Before the hunt: a hollow arrow, so the drop to the new class reads at a glance. */
+.el-arrow.was {
+  background: #000;
+  min-width: 52px;
+  opacity: 0.18;
+  animation: none;
+}
+
+@keyframes el-arrive {
+  from {
+    transform: translateY(calc((6 - var(--row)) * 36px));
+  }
+}
+
+.el-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-top: 3px solid #000;
+  padding: 8px 14px 10px;
+}
+
+.el-foot b {
+  font-size: 44px;
+  font-weight: 800;
+  font-stretch: 65%;
+  line-height: 1;
+}
+
+.el-foot span {
+  font-weight: 700;
+  font-stretch: 75%;
+  font-size: 17px;
+}
+
+[data-look='label'] .results-label {
+  display: block;
+  margin: 4px 0 20px;
+}
+
+/* --- controls: square, black, printed --- */
+[data-look='label'] .btn {
+  border-radius: 6px;
+  border-width: 2.5px;
+  font-weight: 700;
+  font-stretch: 85%;
+  font-size: 19px;
+}
+
+[data-look='label'] .btn.quiet {
+  border-color: transparent;
+}
+
+[data-look='label'] .chip {
+  border-radius: 6px;
+  border: 2px solid #000;
+  font-weight: 700;
+}
+
+[data-look='label'] .facts {
+  border-top: 3px solid #000;
+}
+
+[data-look='label'] .facts li {
+  border-bottom: 1px solid #000;
+}
+
+[data-look='label'] .facts b {
+  font-stretch: 80%;
+  font-weight: 800;
+}
+
+[data-look='label'] .setup-art {
+  border: 3px solid #000;
+  border-radius: 6px;
+  width: 70%;
+  padding: 14px 24px;
+  background: var(--paper-2);
+}
+
+/* --- live --- */
+[data-look='label'] .finder {
+  border-radius: 6px;
+  outline: 3px solid #000;
+}
+
+[data-look='label'] .lcd {
+  border: 3px solid #000;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+[data-look='label'] .lcd-led {
+  background: #5b1a15;
+}
+
+[data-look='label'] .lcd-unit {
+  font-weight: 800;
+  font-stretch: 75%;
+}
+
+[data-look='label'] .tally div {
+  background: #fff;
+  border: 2px solid #000;
+  border-radius: 6px;
+}
+
+[data-look='label'] .tally b,
+[data-look='label'] .result-big,
+[data-look='label'] .year b {
+  font-weight: 800;
+  font-stretch: 68%;
+}
+
+[data-look='label'] .tally b {
+  font-size: 28px;
+}
+
+[data-look='label'] .result-big {
+  font-size: 60px;
+}
+
+[data-look='label'] .switch {
+  border: 2px solid #000;
+  border-radius: 6px;
+}
+
+[data-look='label'] .switch-name {
+  font-weight: 700;
+}
+
+[data-look='label'] .dots span {
+  border-radius: 2px;
+  border-width: 2px;
+}
+
+[data-look='label'] .panel,
+[data-look='label'] .found-list {
+  border-top: 3px solid #000;
+}
+
+/* --- results --- */
+[data-look='label'] .year div {
+  border: 2px solid #000;
+  border-radius: 6px;
+  background: #fff;
+}
+
+[data-look='label'] .year b {
+  font-size: 28px;
+}
+
+[data-look='label'] .devices {
+  border-top: 3px solid #000;
+}
+
+[data-look='label'] .devices li {
+  border-bottom-color: #000;
+}

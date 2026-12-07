@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Blink — three looks</title>
+    <style>
+      body { margin: 0; background: #2a2a2a; color: #eee; font: 15px/1.4 system-ui, sans-serif; }
+      main { display: flex; gap: 28px; justify-content: center; padding: 28px 20px; flex-wrap: wrap; }
+      figure { margin: 0; display: grid; gap: 10px; justify-items: center; }
+      iframe { width: 390px; height: 820px; border: 10px solid #111; border-radius: 34px; background: #000; }
+      figcaption b { font-size: 17px; }
+      figcaption { text-align: center; max-width: 380px; }
+      a { color: #ffd98a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <figure>
+        <iframe src="./?look=night" title="Night look"></iframe>
+        <figcaption><b>1 · Night hallway</b><br />Torch-lit meter at 3 a.m. <a href="./?look=night" target="_blank">open alone</a></figcaption>
+      </figure>
+      <figure>
+        <iframe src="./?look=label" title="Energy label look"></iframe>
+        <figcaption><b>2 · Energy label</b><br />Your home gets a class, A to G. <a href="./?look=label" target="_blank">open alone</a></figcaption>
+      </figure>
+      <figure>
+        <iframe src="./?look=cabinet" title="Meter cabinet look"></iframe>
+        <figcaption><b>3 · Meter cabinet</b><br />Breakers and label tape. <a href="./?look=cabinet" target="_blank">open alone</a></figcaption>
+      </figure>
+    </main>
+  </body>
+</html>

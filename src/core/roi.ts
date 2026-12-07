@@ -55,6 +55,19 @@ const MARGIN = 3;
 const MAX_SHIFT = 4;
 /** Neighbourhood radius (px) for "brighter than anything nearby": covers what alignment can't. */
 const NEAR = 2;
+/** Re-key the pose tracker past this offset (px), or when the match is this bad (mean abs difference). */
+const REKEY = 8;
+const LOST_ERR = 18;
+/** Camera moved more than this (px) across the 5-frame window: skip it. */
+const FAST = 3;
+/** Other flashes within this radius (px) make a spot "busy"; remembered this long (s). */
+const BUSY_RADIUS = 10;
+const EVENT_MEMORY = 90;
+/**
+ * Typical flash height needed to pick a place on our own. Meter LEDs measured 51–80 (real phone footage and
+ * synthetic), edges flickering as the hand shakes 23–31. A dimmer LED can still be tapped.
+ */
+const AMP_MIN = 36;
 /** Frames kept: [before, spike, spike, spike, after]. */
 const HISTORY = 5;
 
@@ -63,12 +76,26 @@ const HISTORY = 5;
  * difference over a sparse grid.
  */
 export function estimateShift(prev: Uint8Array, cur: Uint8Array, w: number, h: number): { dx: number; dy: number } {
+  return shiftAround(prev, cur, w, h, 0, 0, MAX_SHIFT);
+}
+
+/** Best whole-pixel shift of `cur` against `prev`, searched within ±r of (cx, cy). */
+export function shiftAround(
+  prev: Uint8Array,
+  cur: Uint8Array,
+  w: number,
+  h: number,
+  cx: number,
+  cy: number,
+  r: number,
+): { dx: number; dy: number; err: number } {
   let best = Infinity;
-  let bdx = 0;
-  let bdy = 0;
-  const m = MAX_SHIFT + 1;
-  for (let dy = -MAX_SHIFT; dy <= MAX_SHIFT; dy++) {
-    for (let dx = -MAX_SHIFT; dx <= MAX_SHIFT; dx++) {
+  let bdx = cx;
+  let bdy = cy;
+  let berr = 0;
+  const m = Math.max(Math.abs(cx), Math.abs(cy)) + r + 1;
+  for (let dy = cy - r; dy <= cy + r; dy++) {
+    for (let dx = cx - r; dx <= cx + r; dx++) {
       let sad = 0;
       let n = 0;
       for (let y = m; y < h - m; y += 2) {
@@ -80,16 +107,17 @@ export function estimateShift(prev: Uint8Array, cur: Uint8Array, w: number, h: n
           n++;
         }
       }
-      // Tiny preference for no movement, so a flat, still scene doesn't wander.
-      const score = sad / n + (dx || dy ? 0.05 * (Math.abs(dx) + Math.abs(dy)) : 0);
+      // Tiny preference for the expected place, so a flat, still scene doesn't wander.
+      const score = sad / n + 0.05 * (Math.abs(dx - cx) + Math.abs(dy - cy));
       if (score < best) {
         best = score;
         bdx = dx;
         bdy = dy;
+        berr = sad / n;
       }
     }
   }
-  return { dx: bdx, dy: bdy };
+  return { dx: bdx, dy: bdy, err: berr };
 }
 
 /** `img` moved by (dx, dy); pixels that come in from outside take the current frame's value. */
@@ -130,25 +158,73 @@ function dilate(img: Uint8Array, tmp: Uint8Array, w: number, h: number, r: numbe
  * a burst of fast flicker doesn't pass.
  */
 export function regular(times: number[], frameDt: number): boolean {
-  if (times.length < 3) return false;
-  if (times[times.length - 1] - times[0] < MIN_SPAN) return false;
+  return steady(times, frameDt) !== null;
+}
+
+/**
+ * These flash times as a steady meter rhythm, or null. One stray flash on top of the LED (a glint, someone's
+ * torch) shouldn't hide it: it is left out.
+ */
+export function steady(times: number[], frameDt: number): number[] | null {
+  if (period(times, frameDt) !== null) return times;
+  if (times.length < 5) return null;
+  for (let i = 0; i < times.length; i++) {
+    const rest = [...times.slice(0, i), ...times.slice(i + 1)];
+    if (period(rest, frameDt) !== null) return rest;
+  }
+  return null;
+}
+
+/**
+ * The blink period of these flash times, or null when they are not the steady ticking of a meter LED.
+ *
+ * At most two blinks in a row may be missed (k ≤ 3), at least two intervals must be direct (k = 1) and agree,
+ * the period must be at least 4 frames, and every interval must sit within 5 % + 1.5 frames of a whole number
+ * of periods. Random flashes (glints, edges flickering as the hand shakes) almost never pass all of that.
+ */
+export function period(times: number[], frameDt: number): number | null {
+  if (times.length < 3) return null;
+  if (times[times.length - 1] - times[0] < MIN_SPAN) return null;
   const iv = times.slice(1).map((t, i) => t - times[i]);
-  const med = [...iv].sort((a, b) => a - b)[iv.length >> 1];
-  const allowed = 0.06 + (1.2 * frameDt) / med;
-  return iv.every((x) => {
-    const k = Math.max(1, Math.round(x / med));
-    return Math.abs(x / (k * med) - 1) <= allowed;
-  });
+  const fits = (x: number, p: number) => {
+    const k = Math.round(x / p);
+    return k >= 1 && k <= 3 && Math.abs(x - k * p) <= 0.05 * k * p + 1.5 * frameDt;
+  };
+  // Try each interval as the period (the shortest direct ones are the best guess), refine, check all.
+  for (const guess of [...iv].sort((x, y) => x - y)) {
+    if (guess < 4 * frameDt) continue;
+    const direct = iv.filter((x) => Math.round(x / guess) === 1 && fits(x, guess));
+    if (direct.length < 2) continue;
+    const p = direct.reduce((s, x) => s + x, 0) / direct.length;
+    // A meter LED is rarely missed: at most one missed blink per two seen ones.
+    const missed = iv.reduce((s, x) => s + Math.round(x / p) - 1, 0);
+    if (missed * 2 > direct.length) continue;
+    if (iv.every((x) => fits(x, p))) return p;
+  }
+  return null;
 }
 
 /** Seconds the flashes used for a decision must cover. */
 const MIN_SPAN = 1.2;
 
-type Track = Candidate & { active: number; quiet: number };
+type Track = Candidate & {
+  active: number;
+  quiet: number;
+  /** Typical flash height here. */
+  amp: number;
+};
 
 export class LedFinder {
   /** Recent frames, aligned to the latest one; newest last. */
   private hist: Uint8Array[] = [];
+  /** The same frames as they came from the camera, and where the camera pointed for each. */
+  private raw: Uint8Array[] = [];
+  private poses: { x: number; y: number }[] = [];
+  private key: Uint8Array | null = null;
+  private keyPose = { x: 0, y: 0 };
+  private pose = { x: 0, y: 0 };
+  /** Every counted flash anywhere (scene coordinates), for telling a lone LED from a noisy patch. */
+  private events: { x: number; y: number; t: number }[] = [];
   private times: number[] = [];
   private spike: Int16Array;
   private mask: Uint8Array;
@@ -179,25 +255,54 @@ export class LedFinder {
 
   push(gray: Uint8Array, t: number): void {
     const { w, h, mask, spike } = this;
-    const prev = this.hist[this.hist.length - 1];
-    this.shift = prev ? estimateShift(prev, gray, w, h) : { dx: 0, dy: 0 };
+    // Where the camera points, against a key frame: absolute, so sub-pixel drift never piles up.
+    let pose = { x: 0, y: 0 };
+    if (this.key) {
+      const rel = shiftAround(this.key, gray, w, h, this.pose.x - this.keyPose.x, this.pose.y - this.keyPose.y, 2);
+      pose = { x: this.keyPose.x + rel.dx, y: this.keyPose.y + rel.dy };
+      // Lost (a big jerk) or far from the key: start again from this frame.
+      if (rel.err > LOST_ERR || Math.abs(rel.dx) > REKEY || Math.abs(rel.dy) > REKEY) {
+        const jump = estimateShift(this.hist[this.hist.length - 1] ?? gray, gray, w, h);
+        pose = { x: this.pose.x + jump.dx, y: this.pose.y + jump.dy };
+        this.key = gray.slice();
+        this.keyPose = pose;
+      }
+    } else {
+      this.key = gray.slice();
+      this.keyPose = pose;
+    }
+    this.shift = { dx: pose.x - this.pose.x, dy: pose.y - this.pose.y };
+    this.pose = pose;
     if (this.shift.dx || this.shift.dy) {
-      const { dx, dy } = this.shift;
-      this.hist = this.hist.map((f) => shiftImage(f, gray, w, h, dx, dy));
       for (const c of this.cands) {
-        c.x += dx;
-        c.y += dy;
+        c.x += this.shift.dx;
+        c.y += this.shift.dy;
       }
     }
     const lastT = this.times[this.times.length - 1];
     if (lastT !== undefined && t > lastT) this.frameDt += (t - lastT - this.frameDt) * 0.1;
-    this.hist.push(gray.slice());
+    this.raw.push(gray.slice());
+    this.poses.push(pose);
     this.times.push(t);
-    if (this.hist.length > HISTORY) {
-      this.hist.shift();
+    if (this.raw.length > HISTORY) {
+      this.raw.shift();
+      this.poses.shift();
       this.times.shift();
     }
+    // Every older frame lined up with the newest one, using its own pose.
+    this.hist = this.raw.map((f, k) => {
+      const dx = pose.x - this.poses[k].x;
+      const dy = pose.y - this.poses[k].y;
+      return dx || dy ? shiftImage(f, gray, w, h, dx, dy) : f;
+    });
     if (this.hist.length < HISTORY) return;
+    // Moving fast (re-gripping the phone): smeared frames, no trustworthy flashes in this window.
+    const first = this.poses[0];
+    if (Math.abs(pose.x - first.x) > FAST || Math.abs(pose.y - first.y) > FAST) {
+      this.debug = { jumped: -1, blobs: [] };
+      for (const c of this.cands) c.quiet++;
+      return;
+    }
 
     const [b, s1, s2, s3, a] = this.hist;
     // Brightest anything nearby was just before and just after: a moved edge never beats it, a flash does.
@@ -232,7 +337,7 @@ export class LedFinder {
         }
       }
       if (!best) {
-        best = { x: bl.x, y: bl.y, r: bl.r, blinks: 0, last: -Infinity, times: [], active: 0, quiet: 99 };
+        best = { x: bl.x, y: bl.y, r: bl.r, blinks: 0, last: -Infinity, times: [], active: 0, quiet: 99, amp: bl.peak };
         this.cands.push(best);
       }
       best.x += (bl.x - best.x) * 0.3;
@@ -242,12 +347,15 @@ export class LedFinder {
       if (best.quiet >= 2 && when > best.last + 2 * this.frameDt) {
         best.blinks++;
         best.last = when;
+        best.amp += (bl.peak - best.amp) * (best.blinks > 1 ? 0.3 : 1);
+        this.events.push({ x: best.x - this.pose.x, y: best.y - this.pose.y, t: when });
         best.times.push(when);
         if (best.times.length > 8) best.times.shift();
       }
       best.active = 1;
     }
     for (const c of this.cands) c.quiet = c.active ? 0 : c.quiet + 1;
+    while (this.events.length && this.events[0].t < when - EVENT_MEMORY) this.events.shift();
     if (this.cands.length > 60) {
       this.cands.sort((p, q) => q.blinks - p.blinks || q.last - p.last);
       this.cands.length = 40;
@@ -255,22 +363,23 @@ export class LedFinder {
   }
 
   /** Compact connected blobs in the spike mask that stand out as lights in the spike frame. */
-  private blobs(s1: Uint8Array, s2: Uint8Array, s3: Uint8Array): { x: number; y: number; r: number }[] {
+  private blobs(s1: Uint8Array, s2: Uint8Array, s3: Uint8Array): { x: number; y: number; r: number; peak: number }[] {
     const { w, h, mask, stack, spike, seen } = this;
-    const out: { x: number; y: number; r: number }[] = [];
+    const out: { x: number; y: number; r: number; peak: number }[] = [];
     const maxArea = MAX_BLOB_SHARE * w * h;
     for (let start = 0; start < mask.length; start++) {
       if (mask[start] !== 1) continue;
       let sp = 0;
       stack[sp++] = start;
       mask[start] = 2;
-      let n = 0, sx = 0, sy = 0, sWeight = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+      let n = 0, sx = 0, sy = 0, sWeight = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, pk = 0;
       while (sp) {
         const p = stack[--sp];
         seen[n] = p;
         const px = p % w;
         const py = (p / w) | 0;
         const wgt = spike[p];
+        if (wgt > pk) pk = wgt;
         n++;
         sx += px * wgt;
         sy += py * wgt;
@@ -299,22 +408,54 @@ export class LedFinder {
         peakOverRing(s3, w, h, cx, cy, r),
       );
       if (stand < JUMP) continue;
-      out.push({ x: cx, y: cy, r });
+      out.push({ x: cx, y: cy, r, peak: pk });
     }
     return out;
   }
 
   /** Places that flashed at least `min` separate times, regularly, most flashes first. */
+  /**
+   * A meter LED is the only thing flashing where it sits. Flashes close by that aren't its own (an edge
+   * flickering as the hand shakes, a barcode, a screen) mean this spot is noise, however regular it looks.
+   */
+  private quietAround(c: Track): boolean {
+    const t0 = c.times[0] - 1;
+    const x = c.x - this.pose.x;
+    const y = c.y - this.pose.y;
+    let extra = 0;
+    for (const e of this.events) {
+      if (e.t < t0 || Math.hypot(e.x - x, e.y - y) > BUSY_RADIUS) continue;
+      if (c.times.some((t) => Math.abs(t - e.t) <= 2.5 * this.frameDt)) continue;
+      extra++;
+    }
+    return extra <= 1 + Math.floor(c.times.length / 4);
+  }
+
+  /** For tuning: every tracked place with its numbers. */
+  stats() {
+    return this.cands.map((c) => ({ x: +c.x.toFixed(1), y: +c.y.toFixed(1), blinks: c.blinks, amp: Math.round(c.amp), regular: regular(c.times, this.frameDt), quietAround: this.quietAround(c), times: c.times.map((t) => +t.toFixed(2)) }));
+  }
+
+  /** Flashes are clearly bright (edges flickering with shake only just pass JUMP), and nothing else flashes around. */
+  private clean(c: Track): boolean {
+    return c.amp >= AMP_MIN && this.quietAround(c);
+  }
+
   candidates(min = 2): Candidate[] {
     return this.cands
-      .filter((c) => c.blinks >= min && (min < 3 || regular(c.times, this.frameDt)))
+      .filter((c) => c.blinks >= min && (min < 3 || (regular(c.times, this.frameDt) && this.clean(c))))
       .sort((p, q) => q.blinks - p.blinks || q.last - p.last)
-      .map(({ x, y, r, blinks, last, times }) => ({ x, y, r, blinks, last, times: [...times] }));
+      .map(({ x, y, r, blinks, last, times }) => ({ x, y, r, blinks, last, times: steady(times, this.frameDt) ?? [...times] }));
   }
 
   reset(): void {
     this.cands = [];
     this.hist = [];
+    this.raw = [];
+    this.poses = [];
+    this.key = null;
+    this.pose = { x: 0, y: 0 };
+    this.events = [];
     this.times = [];
   }
 }

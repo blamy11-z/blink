@@ -39,6 +39,19 @@ Everything runs in the browser. The camera picture never leaves the phone. Works
 
 - Synthetic footage (24/30/60 fps, 10–80 ms pulses, noise, shake, room light switching on, a second LED,
   load changes): within 3 % — see `tests/`.
+- Hand-held stress test: 36 generated 45-second clips filmed "like a person would" (`scripts/real_life.py`):
+  slow wander of the phone, 8–12 Hz hand tremor, rotation and zoom breathing, re-grip jerks with motion blur,
+  auto-exposure drift, LED pulses as short as 5 ms, glints flashing at random spots on the meter, a phone
+  screen in the corner, someone walking past, the hallway light switching on, the LED right next to text or a
+  barcode, a second blinking light, and clips with no LED at all. All 36 pass: the right light is found, every
+  reading shown is within 3 % of the truth, and nothing is locked when there is no LED. Run:
+  `bash scripts/stress_gen.sh && npx tsx scripts/stress.ts .scratch/life`.
+
+  What it took: the camera pose is tracked against a key frame (sub-pixel drift no longer piles up into fake
+  flashes on edges); a place must flash clearly (edges that flicker with shake only just pass the threshold),
+  regularly (at most two missed blinks in a row, at least two direct intervals agreeing, at most one missed per
+  two seen) and alone (nothing else flashing right around it); one stray flash on the LED is left out; and
+  after locking, a blink that comes far too early is held until the next one shows whether it was a glint.
 - Real footage from YouTube (handheld, compressed): a 6400 imp/kWh meter read at 993 W vs. 1020 W counted by hand
   from the frames (−2.6 %). Scripts: `scripts/eval_video.ts`, `scripts/led_trace.py`.
 

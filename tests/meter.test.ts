@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Meter } from '../src/core/meter';
-import { LedFinder, sampleRoi } from '../src/core/roi';
+import { LedFinder, regular, sampleRoi, steady as steadyTimes } from '../src/core/roi';
 import { frames, schedule, type Scene, steady } from './synth';
 
 const W = 160;
@@ -112,5 +112,46 @@ describe('Meter', () => {
     const pulses = steady(1000, 1000, 30);
     const m = play({ w: W, h: H, fps: 30, seconds: 30, roomLight: [15.02, 45], leds: [{ x: 110, y: 85, pulses }] });
     expect(Math.abs(m.power.watts()! - 1000)).toBeLessThan(30);
+  });
+});
+
+describe('telling a meter LED from look-alikes', () => {
+  const dt = 1 / 30;
+  it('steady ticking passes, with up to one missed blink per two seen', () => {
+    expect(regular([0, 6, 12, 18], dt)).toBe(true);
+    expect(regular([0, 6, 18, 24, 30], dt)).toBe(true);
+  });
+  it('short random-ish intervals do not explain a long gap as many missed blinks', () => {
+    // 0.1 s, 0.13 s, then 2.4 s: once passed as "18 missed blinks".
+    expect(regular([0, 0.1, 0.23, 2.63], dt)).toBe(false);
+    // Two direct intervals of 1.2 s and a 3.6 s gap: two missed out of two seen is too many.
+    expect(regular([0.37, 3.97, 5.13, 6.37], dt)).toBe(false);
+  });
+  it('one stray flash on the LED is left out', () => {
+    const times = [0.37, 6.37, 10.53, 12.37, 18.37];
+    expect(steadyTimes(times, dt)).toEqual([0.37, 6.37, 12.37, 18.37]);
+  });
+});
+
+describe('Meter drops a glint on the locked LED', () => {
+  it('an early extra blink that the next one proves wrong is not counted', () => {
+    const m = new Meter(160, 120, 1000);
+    m.lock({ x: 50, y: 50, r: 3, times: [0, 3, 6, 9, 12] });
+    const take = (t: number) => (m as unknown as { take(t: number): void }).take(t);
+    take(13.1); // glint
+    take(15); // back on the 3 s rhythm
+    expect(m.blinks).toEqual([0, 3, 6, 9, 12, 15]);
+    expect(Math.round(m.power.watts()!)).toBe(1200);
+  });
+  it('a real jump in power is kept', () => {
+    const m = new Meter(160, 120, 1000);
+    m.lock({ x: 50, y: 50, r: 3, times: [0, 3, 6, 9, 12] });
+    const take = (t: number) => (m as unknown as { take(t: number): void }).take(t);
+    take(13.5); // kettle on: exactly double, every 1.5 s now (looks like a glint at first)
+    take(15);
+    take(16.5);
+    take(18);
+    take(19.5);
+    expect(m.blinks.slice(-4)).toEqual([15, 16.5, 18, 19.5]);
   });
 });

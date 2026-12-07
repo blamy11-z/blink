@@ -2,6 +2,11 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: { main: 'index.html', looks: 'looks.html' },
+    },
+  },
   // GitHub Pages serves the app from /blink/.
   base: process.env.BASE ?? '/blink/',
   plugins: [

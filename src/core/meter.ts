@@ -22,6 +22,9 @@ export class Meter {
   private lastT = -Infinity;
   /** The user picked this LED themselves: don't second-guess it. */
   private confirmed = false;
+  /** A suspiciously early blink, waiting for the next one to tell glint from load change. */
+  private pending: number | null = null;
+  private lastDrop: number | null = null;
   /** Locked by a tap where no flash was seen yet. */
   private tapped = false;
 
@@ -64,10 +67,42 @@ export class Meter {
     const blink = this.detector.push(t, v);
     if (blink !== null) {
       this.roi = recenter(gray, this.w, this.h, roi);
-      this.blinks.push(blink);
-      this.power.addPulse(blink);
+      this.take(blink);
     }
     return blink;
+  }
+
+  /**
+   * A blink far too early for the steady rhythm is held back: if the next one lands on the old rhythm, the
+   * early one was a glint on the LED and is dropped; otherwise the load really went up and both count.
+   */
+  private take(t: number): void {
+    const b = this.blinks;
+    const iv = b.slice(-6).slice(1).map((x, i, a) => x - b.slice(-6)[i]);
+    const med = iv.length >= 3 ? [...iv].sort((x, y) => x - y)[iv.length >> 1] : 0;
+    const last = b[b.length - 1];
+    const accept = (x: number) => {
+      this.blinks.push(x);
+      this.power.addPulse(x);
+    };
+    if (this.pending !== null) {
+      const x = t - last;
+      const k = Math.round(x / med);
+      const onRhythm = med > 0 && k >= 1 && Math.abs(x - k * med) <= 0.1 * k * med + 2 * this.finder.frameDt;
+      if (!onRhythm) accept(this.pending);
+      else this.lastDrop = t;
+      this.pending = null;
+      accept(t);
+      return;
+    }
+    // Early again right after we dropped one: not a glint, the load went up (e.g. exactly doubled, so every
+    // other blink still lands on the old rhythm). Take blinks as they come from here on.
+    const recentDrop = this.lastDrop !== null && t - this.lastDrop < 3 * med;
+    if (med > 0 && t - last < 0.6 * med && !recentDrop) {
+      this.pending = t;
+      return;
+    }
+    accept(t);
   }
 
   /** Places that flashed often enough to be a pulse LED, apart from each other. */
@@ -88,6 +123,8 @@ export class Meter {
     this.detector.reset();
     this.power.reset();
     this.blinks.length = 0;
+    this.pending = null;
+    this.lastDrop = null;
     // Blinks seen while searching already count: no need to wait for new ones.
     for (const t of c.times ?? []) {
       this.blinks.push(t);
@@ -123,5 +160,7 @@ export class Meter {
     this.detector.reset();
     this.power.reset();
     this.blinks.length = 0;
+    this.pending = null;
+    this.lastDrop = null;
   }
 }

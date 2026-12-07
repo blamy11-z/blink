@@ -1,4 +1,8 @@
 import './style.css';
+import './looks/night.css';
+import './looks/label.css';
+import './looks/cabinet.css';
+import { energyLabel, hero, pickLook, setupArt } from './look';
 import { Hunt, type StepResult } from './core/hunt';
 import { Meter } from './core/meter';
 import { PowerEstimator } from './core/power';
@@ -77,29 +81,12 @@ async function keepAwake() {
   }
 }
 
+const look = pickLook();
+
 // ---------- screens ----------
 function show(...nodes: Node[]) {
   app.replaceChildren(...nodes);
   window.scrollTo(0, 0);
-}
-
-function meterArt(): SVGElement {
-  const wrap = h('div', {
-    class: 'art',
-    html: `<svg viewBox="0 0 240 200" role="img" aria-label="An electricity meter with a small red light next to the text 1000 imp/kWh">
-      <rect x="20" y="8" width="200" height="184" rx="14" fill="#dedad1" stroke="#c4bfb3" stroke-width="2"/>
-      <rect x="36" y="24" width="168" height="54" rx="6" fill="#c9c5bb"/>
-      <rect x="48" y="34" width="144" height="34" rx="3" fill="#a5b394"/>
-      ${sevenSvg('04213.7', 6, '#27301f', '#27301f').replace('<svg ', '<svg x="58" y="39" width="124" height="24" ')}
-      <line x1="40" y1="100" x2="132" y2="100" stroke="#bdb8ad" stroke-width="5" stroke-linecap="round"/>
-      <line x1="40" y1="116" x2="110" y2="116" stroke="#bdb8ad" stroke-width="5" stroke-linecap="round"/>
-      <circle class="art-glow" cx="168" cy="118" r="16" fill="#ff3b2f" opacity="0.25"/>
-      <circle class="art-led" cx="168" cy="118" r="6" fill="#e0362c"/>
-      <text x="168" y="146" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="11" fill="#4d4a44">1000 imp/kWh</text>
-      <circle cx="40" cy="176" r="6" fill="#bab5a9"/><circle cx="200" cy="176" r="6" fill="#bab5a9"/>
-    </svg>`,
-  });
-  return wrap.firstElementChild as SVGElement;
 }
 
 function realHunt() {
@@ -126,7 +113,7 @@ function intro() {
         { class: 'lead' },
         'Your electricity meter has a small light that blinks every time you use a bit of energy. Point your phone at it: Blink turns the blinks into watts for your whole home. Then switch things off one by one and see what each was costing you.',
       ),
-      h('div', { class: 'art-box' }, meterArt()),
+      hero(look),
       h(
         'div',
         { class: 'actions' },
@@ -197,7 +184,7 @@ function setup() {
       { class: 'screen setup' },
       h('button', { class: 'back', onclick: () => intro(), 'aria-label': 'Back' }, '←'),
       h('h2', {}, 'Find the little light on your meter'),
-      h('div', { class: 'art-box small' }, meterArt()),
+      setupArt(chosen),
       h('p', {}, 'Next to it is a number with ', h('b', {}, 'imp/kWh'), ' (sometimes imp/kWh written as "1000 imp/kWh" or "Imp/kWh 1000"). Which number is on yours?'),
       h('div', { class: 'chips', role: 'group', 'aria-label': 'imp/kWh number' }, ...chips, other),
       h('p', { class: 'hint' }, 'Most meters in Europe say 1000. If there are two lights, use the one marked kWh, not kvarh.'),
@@ -703,6 +690,7 @@ function results() {
         h('button', { class: 'back', onclick: () => intro(), 'aria-label': 'Back' }, '←'),
         h('p', { class: 'eyebrow' }, 'Standby you can cut'),
         h('p', { class: 'big', 'aria-label': `${fmtW(watts)} watts` }, h('span', { class: 'big-seg', html: sevenSvg(fmtW(watts), Math.max(2, fmtW(watts).replace('.', '').length)) }), h('span', { class: 'visually-hidden' }, fmtW(watts)), h('span', { class: 'unit' }, ' W')),
+        hunt.start && watts > 0 ? h('div', { class: 'results-label' }, energyLabel(hunt.start, Math.max(0, hunt.start - watts))) : false,
         h('p', { class: 'lead' }, 'Running all day, every day, that adds up to:'),
         h(
           'div',
