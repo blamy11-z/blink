@@ -27,7 +27,12 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The comparison page is its own page, not the app shell.
+        navigateFallbackDenylist: [/looks.html/],
+        ignoreURLParametersMatching: [/^utm_/, /^look$/, /^v$/],
+      },
     }),
   ],
 });
