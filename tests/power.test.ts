@@ -83,3 +83,31 @@ describe('PowerEstimator', () => {
     expect(p.watts()).toBeNull();
   });
 });
+
+describe('PowerEstimator follows the hunt', () => {
+  it('restartAt: after the tap, only clean intervals count', () => {
+    const p = new PowerEstimator(10000);
+    // 151 W: 2.384 s per blink. At t=20 the set-top box goes off: 134 W, 2.687 s.
+    const before = 3_600_000 / (10000 * 151);
+    const after = 3_600_000 / (10000 * 134);
+    const ts: number[] = [];
+    let t = 0;
+    while (t < 20) ts.push((t += before));
+    for (const x of ts) p.addPulse(x);
+    p.restartAt(ts[ts.length - 1] + 0.3);
+    let u = ts[ts.length - 1] + after * 1.3; // mixed interval
+    p.addPulse(u);
+    expect(p.watts()).toBeNull();
+    p.addPulse((u += after));
+    expect(p.watts()!).toBeCloseTo(134, 0);
+  });
+
+  it('a 10 % change is picked up within two intervals on its own', () => {
+    const p = new PowerEstimator(10000);
+    const ts = pulses(151, 10000, 10);
+    for (const t of ts) p.addPulse(t);
+    const next = pulses(134, 10000, 3, ts[ts.length - 1]).slice(1);
+    for (const t of next) p.addPulse(t);
+    expect(Math.abs(p.watts()! - 134)).toBeLessThan(134 * 0.02);
+  });
+});

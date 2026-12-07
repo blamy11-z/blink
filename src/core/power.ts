@@ -13,8 +13,11 @@ export function wattsFromInterval(seconds: number, imp: number): number {
 const MAX_INTERVALS = 10;
 /** How far an interval may sit from k × median and still count as k blinks (a blink we missed). */
 const MULTIPLE_TOLERANCE = 0.12;
-/** Two intervals in a row this far from the median means the load changed. */
-const CHANGE = 0.2;
+/**
+ * Two intervals in a row this far from the median (as a share) means the load changed. At least 8 %, more
+ * when blinks are so fast that one frame of timing jitter is a big share of an interval.
+ */
+const changeLimit = (interval: number, frameDt: number) => Math.max(0.08, (2.5 * frameDt) / interval);
 
 function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
@@ -34,7 +37,20 @@ export class PowerEstimator {
   /** Index into `all` where the current steady stretch starts. */
   private start = 0;
 
-  constructor(public imp: number) {}
+  constructor(
+    public imp: number,
+    /** Camera frame period: the timing jitter of every blink. */
+    public frameDt = 1 / 30,
+  ) {}
+
+  /** The user just changed something: only blinks after `t` describe the new load. */
+  restartAt(t: number): void {
+    let i = this.all.length;
+    while (i > 0 && this.all[i - 1] > t) i--;
+    // Keep the last blink before t as the start: the interval running at t is mixed, but it ends at the
+    // first blink after t, and from there on intervals are clean. Start at the first blink after t.
+    this.start = Math.min(i, this.all.length);
+  }
 
   reset(): void {
     this.all = [];
@@ -60,6 +76,11 @@ export class PowerEstimator {
     return out;
   }
 
+  /** Blinks in the current steady stretch. */
+  stretch(): number {
+    return this.all.length - this.start;
+  }
+
   private detectChange(): void {
     const iv = this.intervals();
     if (iv.length < 4) return;
@@ -69,7 +90,8 @@ export class PowerEstimator {
     const dev = (x: number) => x / ref - 1;
     const missed = (x: number) => blinksIn(x, ref) > 1;
     if (missed(a) || missed(b)) return;
-    if (Math.abs(dev(a)) > CHANGE && Math.abs(dev(b)) > CHANGE && Math.sign(dev(a)) === Math.sign(dev(b))) {
+    const limit = changeLimit(ref, this.frameDt);
+    if (Math.abs(dev(a)) > limit && Math.abs(dev(b)) > limit && Math.sign(dev(a)) === Math.sign(dev(b))) {
       // New stretch starts at the blink that opened interval `a`.
       this.start = this.all.length - 3;
     }

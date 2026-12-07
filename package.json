@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "fake": "python -I scripts/fake_meter.py testdata/meter-1200w.mjpeg --watts 1200 --imp 1000 --seconds 30 && python -I scripts/fake_meter.py testdata/meter-two-leds.mjpeg --watts 1200 --imp 1000 --seconds 30 --second-led 600"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
@@ -20,5 +21,9 @@
   },
   "allowScripts": {
     "esbuild@0.25.12": true
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1"
   }
 }

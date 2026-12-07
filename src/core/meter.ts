@@ -19,6 +19,7 @@ export class Meter {
   /** Every blink time since locking, oldest first. */
   readonly blinks: number[] = [];
   private lastFrame: Uint8Array | null = null;
+  private lastT = -Infinity;
   /** The user picked this LED themselves: don't second-guess it. */
   private confirmed = false;
   /** Locked by a tap where no flash was seen yet. */
@@ -35,6 +36,9 @@ export class Meter {
 
   /** Feed one frame. Returns the blink time if a blink just finished. */
   frame(gray: Uint8Array, t: number): number | null {
+    // The same camera frame delivered twice carries no news (and would confuse timing).
+    if (t <= this.lastT) return null;
+    this.lastT = t;
     this.lastFrame = gray;
     // Keep looking even after locking: a second blinking LED (kvarh) may show up later, and the finder
     // tracks hand shake for us.
@@ -76,7 +80,7 @@ export class Meter {
   }
 
   /** Read this LED from now on. `confirmed`: the user chose it. */
-  lock(c: { x: number; y: number; r: number }, confirmed = true): void {
+  lock(c: { x: number; y: number; r: number; times?: number[] }, confirmed = true): void {
     this.roi = roiFor(c);
     this.state = 'locked';
     this.confirmed = confirmed;
@@ -84,6 +88,11 @@ export class Meter {
     this.detector.reset();
     this.power.reset();
     this.blinks.length = 0;
+    // Blinks seen while searching already count: no need to wait for new ones.
+    for (const t of c.times ?? []) {
+      this.blinks.push(t);
+      this.power.addPulse(t);
+    }
   }
 
   /** The user tapped the LED (frame coordinates). Snap to a nearby flashing place when there is one. */
@@ -105,6 +114,7 @@ export class Meter {
 
   /** Forget the LED and look again. */
   search(): void {
+    this.lastT = -Infinity;
     this.roi = null;
     this.confirmed = false;
     this.tapped = false;

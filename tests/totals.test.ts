@@ -22,5 +22,8 @@ describe('totals', () => {
     expect(countryFor('de-DE').code).toBe('DE');
     expect(countryFor('en-GB').code).toBe('GB');
     expect(countryFor('xx').code).toBe('WORLD');
+    // Time zone wins: a Russian-language browser in Warsaw pays Polish prices.
+    expect(countryFor('ru', 'Europe/Warsaw').code).toBe('PL');
+    expect(countryFor('en-US', 'America/Chicago').code).toBe('US');
   });
 });

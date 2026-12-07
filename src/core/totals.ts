@@ -51,9 +51,19 @@ export function co2Kg(kwh: number, c: Country): number {
   return (kwh * c.gco2) / 1000;
 }
 
-export function countryFor(locale: string): Country {
+/** Time zones of the listed countries (main ones), for when the browser language has no region. */
+const ZONES: Record<string, string> = {
+  'Europe/Warsaw': 'PL', 'Europe/Berlin': 'DE', 'Europe/Paris': 'FR', 'Europe/Madrid': 'ES', 'Europe/Rome': 'IT',
+  'Europe/Amsterdam': 'NL', 'Europe/Stockholm': 'SE', 'Europe/Dublin': 'IE', 'Europe/London': 'GB',
+  'Europe/Istanbul': 'TR', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Shanghai': 'CN', 'Asia/Tokyo': 'JP',
+  'America/Sao_Paulo': 'BR', 'America/Mexico_City': 'MX', 'Africa/Johannesburg': 'ZA', 'America/Toronto': 'CA',
+  'America/Vancouver': 'CA', 'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU',
+};
+
+export function countryFor(locale: string, timeZone = ''): Country {
   const region = locale.split(/[-_]/)[1]?.toUpperCase();
-  return COUNTRIES.find((c) => c.code === region) ?? COUNTRIES[0];
+  const byZone = ZONES[timeZone] ?? (timeZone.startsWith('America/') ? 'US' : undefined);
+  return COUNTRIES.find((c) => c.code === byZone) ?? COUNTRIES.find((c) => c.code === region) ?? COUNTRIES[0];
 }
 
 export function formatMoney(amount: number, currency: string): string {

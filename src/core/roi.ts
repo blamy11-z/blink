@@ -1,10 +1,11 @@
 /**
  * Finding the meter's pulse LED in small grayscale frames, and reading its brightness.
  *
- * An LED blink is a small, compact spot that gets much brighter than it usually is for a frame or a few,
- * then goes back — again and again at the same place. A lamp is bright but steady; a moving edge (shaky
- * hand) changes along thin lines at random places. So we keep a slow per-pixel background, look for small
- * compact blobs that jump above it, and count how many separate times each place flashes.
+ * A blink is a short spike: a small, compact spot is brighter for one to three frames than both just before
+ * and just after. Slow changes (auto-exposure), lasting changes (a lamp switched on) and steady lights are not
+ * spikes. Hand shake is followed by aligning the recent frames to the current one. A pulse LED then spikes at
+ * the same place again and again, at fairly regular intervals (the load is fairly steady) — random flicker
+ * does not.
  */
 
 export interface Candidate {
@@ -16,6 +17,8 @@ export interface Candidate {
   blinks: number;
   /** Time of the latest flash. */
   last: number;
+  /** Recent flash times, oldest first. */
+  times: number[];
 }
 
 export interface Roi {
@@ -24,25 +27,36 @@ export interface Roi {
   r: number;
 }
 
-/** Red-friendly brightness: pulse LEDs are nearly always red, glare is white. */
+/**
+ * Red-weighted brightness: pulse LEDs are nearly always red, glare and reflections are white. A pure red
+ * light comes out ~1.7× brighter than white of the same level; other colours still show.
+ */
 export function toGray(rgba: Uint8ClampedArray | Uint8Array, out: Uint8Array): Uint8Array {
   for (let i = 0, j = 0; j < out.length; i += 4, j++) {
-    out[j] = (rgba[i] * 0.6 + rgba[i + 1] * 0.25 + rgba[i + 2] * 0.15) | 0;
+    const r = rgba[i];
+    const g = rgba[i + 1];
+    const b = rgba[i + 2];
+    const redness = r - (g + b) / 2;
+    const v = r * 0.35 + g * 0.15 + b * 0.05 + (redness > 0 ? redness * 0.6 : 0);
+    out[j] = v > 255 ? 255 : v;
   }
   return out;
 }
 
-const BG_ALPHA = 0.06;
-/** Jump above background (gray levels) that can be a flash. */
-const JUMP = 28;
+/** Spike height (gray levels) that can be a flash. */
+const JUMP = 22;
 /** A real LED blob is small: at most this share of the frame. */
 const MAX_BLOB_SHARE = 0.03;
-/** If this share of the frame jumped at once, it's motion or a light switch — skip the frame. */
+/** If this share of the frame spiked at once, it's glare or the camera re-exposing — skip the frame. */
 const MAX_FRAME_SHARE = 0.25;
 /** Pixels at the frame border are unreliable while the picture moves. */
 const MARGIN = 3;
 /** Largest hand shake between two frames we follow, in pixels of the small frame. */
 const MAX_SHIFT = 4;
+/** Neighbourhood radius (px) for "brighter than anything nearby": covers what alignment can't. */
+const NEAR = 2;
+/** Frames kept: [before, spike, spike, spike, after]. */
+const HISTORY = 5;
 
 /**
  * Global shift of `cur` against `prev` (cur(x, y) ≈ prev(x − dx, y − dy)), by the smallest mean absolute
@@ -79,8 +93,8 @@ export function estimateShift(prev: Uint8Array, cur: Uint8Array, w: number, h: n
 }
 
 /** `img` moved by (dx, dy); pixels that come in from outside take the current frame's value. */
-function shiftImage(img: Float32Array, cur: Uint8Array, w: number, h: number, dx: number, dy: number): Float32Array {
-  const out = new Float32Array(w * h);
+function shiftImage(img: Uint8Array, cur: Uint8Array, w: number, h: number, dx: number, dy: number): Uint8Array {
+  const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const sx = x - dx;
@@ -91,98 +105,158 @@ function shiftImage(img: Float32Array, cur: Uint8Array, w: number, h: number, dx
   return out;
 }
 
+/** In-place max filter with a (2r+1)² square, separable. */
+function dilate(img: Uint8Array, tmp: Uint8Array, w: number, h: number, r: number): void {
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let m = 0;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) if (img[row + k] > m) m = img[row + k];
+      tmp[row + x] = m;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      let m = 0;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) if (tmp[k * w + x] > m) m = tmp[k * w + x];
+      img[y * w + x] = m;
+    }
+  }
+}
+
+/**
+ * Do these flash times look like a meter? Every interval must match the typical one (or a whole multiple of
+ * it — a blink the camera missed) within frame-timing jitter, and together they must span a little time, so
+ * a burst of fast flicker doesn't pass.
+ */
+export function regular(times: number[], frameDt: number): boolean {
+  if (times.length < 3) return false;
+  if (times[times.length - 1] - times[0] < MIN_SPAN) return false;
+  const iv = times.slice(1).map((t, i) => t - times[i]);
+  const med = [...iv].sort((a, b) => a - b)[iv.length >> 1];
+  const allowed = 0.06 + (1.2 * frameDt) / med;
+  return iv.every((x) => {
+    const k = Math.max(1, Math.round(x / med));
+    return Math.abs(x / (k * med) - 1) <= allowed;
+  });
+}
+
+/** Seconds the flashes used for a decision must cover. */
+const MIN_SPAN = 1.2;
+
+type Track = Candidate & { active: number; quiet: number };
+
 export class LedFinder {
-  private bg: Float32Array;
-  private ready = 0;
+  /** Recent frames, aligned to the latest one; newest last. */
+  private hist: Uint8Array[] = [];
+  private times: number[] = [];
+  private spike: Int16Array;
   private mask: Uint8Array;
   private stack: Int32Array;
   /** Pixels of the blob being filled. */
   private seen: Int32Array;
-  private cands: (Candidate & { active: number; quiet: number })[] = [];
+  private cands: Track[] = [];
+  private around: Uint8Array;
+  private tmp: Uint8Array;
+  /** Typical time between frames. */
+  frameDt = 1 / 30;
+  /** How far the picture moved in the latest frame (hand shake), in pixels. */
+  shift = { dx: 0, dy: 0 };
+  /** Last frame's internals, for tools. */
+  debug: { jumped: number; blobs: { x: number; y: number; r: number }[] } = { jumped: 0, blobs: [] };
 
   constructor(
     readonly w: number,
     readonly h: number,
   ) {
-    this.bg = new Float32Array(w * h);
+    this.spike = new Int16Array(w * h);
     this.mask = new Uint8Array(w * h);
     this.stack = new Int32Array(w * h);
     this.seen = new Int32Array(w * h);
+    this.around = new Uint8Array(w * h);
+    this.tmp = new Uint8Array(w * h);
   }
 
-  /** How far the picture moved in the latest frame (hand shake), in pixels. */
-  shift = { dx: 0, dy: 0 };
-  private prev: Uint8Array | null = null;
-
   push(gray: Uint8Array, t: number): void {
-    const { w, h, mask } = this;
-    if (this.ready === 0 || !this.prev) {
-      this.bg = Float32Array.from(gray);
-      this.ready = 1;
-      this.prev = gray.slice();
-      this.shift = { dx: 0, dy: 0 };
-      return;
-    }
-    // Follow the hand: move the background and the candidates along with the picture.
-    this.shift = estimateShift(this.prev, gray, w, h);
-    this.prev!.set(gray);
+    const { w, h, mask, spike } = this;
+    const prev = this.hist[this.hist.length - 1];
+    this.shift = prev ? estimateShift(prev, gray, w, h) : { dx: 0, dy: 0 };
     if (this.shift.dx || this.shift.dy) {
-      this.bg = shiftImage(this.bg, gray, w, h, this.shift.dx, this.shift.dy);
+      const { dx, dy } = this.shift;
+      this.hist = this.hist.map((f) => shiftImage(f, gray, w, h, dx, dy));
       for (const c of this.cands) {
-        c.x += this.shift.dx;
-        c.y += this.shift.dy;
+        c.x += dx;
+        c.y += dy;
       }
     }
-    const bg = this.bg;
+    const lastT = this.times[this.times.length - 1];
+    if (lastT !== undefined && t > lastT) this.frameDt += (t - lastT - this.frameDt) * 0.1;
+    this.hist.push(gray.slice());
+    this.times.push(t);
+    if (this.hist.length > HISTORY) {
+      this.hist.shift();
+      this.times.shift();
+    }
+    if (this.hist.length < HISTORY) return;
+
+    const [b, s1, s2, s3, a] = this.hist;
+    // Brightest anything nearby was just before and just after: a moved edge never beats it, a flash does.
+    const around = this.around;
+    for (let i = 0; i < around.length; i++) around[i] = b[i] > a[i] ? b[i] : a[i];
+    dilate(around, this.tmp, w, h, NEAR);
     let jumped = 0;
-    for (let i = 0; i < bg.length; i++) {
+    for (let i = 0; i < spike.length; i++) {
       const x = i % w;
       const y = (i / w) | 0;
-      const edge = x < MARGIN || y < MARGIN || x >= w - MARGIN || y >= h - MARGIN;
-      const on = !edge && gray[i] - bg[i] > JUMP ? 1 : 0;
+      const peak = Math.max(s1[i], s2[i], s3[i]);
+      const v = peak - around[i];
+      spike[i] = v;
+      const on = v > JUMP && x >= MARGIN && y >= MARGIN && x < w - MARGIN && y < h - MARGIN ? 1 : 0;
       mask[i] = on;
       jumped += on;
     }
-    const blobs = jumped <= MAX_FRAME_SHARE * w * h && this.ready > 4 ? this.blobs(gray) : [];
-    // Background follows the scene (fast at first); pixels of a flash barely move it.
-    const a = this.ready < 15 ? 0.3 : BG_ALPHA;
-    for (let i = 0; i < bg.length; i++) bg[i] += (gray[i] - bg[i]) * (mask[i] === 3 ? a * 0.2 : a);
-    this.ready++;
+    const blobs = jumped <= MAX_FRAME_SHARE * w * h ? this.blobs(s1, s2, s3) : [];
+    this.debug = { jumped, blobs };
+    // A flash is first counted when it sits in the newest spike slot: that frame is when it started.
+    const when = this.times[3];
 
     for (const c of this.cands) c.active = 0;
-    for (const b of blobs) {
-      let best: (typeof this.cands)[number] | null = null;
+    for (const bl of blobs) {
+      let best: Track | null = null;
       let bestD = Infinity;
       for (const c of this.cands) {
-        const d = Math.hypot(c.x - b.x, c.y - b.y);
+        const d = Math.hypot(c.x - bl.x, c.y - bl.y);
         if (d < Math.max(4, c.r * 1.5 + 2) && d < bestD) {
           best = c;
           bestD = d;
         }
       }
       if (!best) {
-        best = { x: b.x, y: b.y, r: b.r, blinks: 0, last: t, active: 0, quiet: 99 };
+        best = { x: bl.x, y: bl.y, r: bl.r, blinks: 0, last: -Infinity, times: [], active: 0, quiet: 99 };
         this.cands.push(best);
       }
-      best.x += (b.x - best.x) * 0.3;
-      best.y += (b.y - best.y) * 0.3;
-      best.r += (b.r - best.r) * 0.3;
-      if (best.quiet >= 2) {
+      best.x += (bl.x - best.x) * 0.3;
+      best.y += (bl.y - best.y) * 0.3;
+      best.r += (bl.r - best.r) * 0.3;
+      // One flash shows up in up to three windows in a row: count it once.
+      if (best.quiet >= 2 && when > best.last + 2 * this.frameDt) {
         best.blinks++;
-        best.last = t;
+        best.last = when;
+        best.times.push(when);
+        if (best.times.length > 8) best.times.shift();
       }
       best.active = 1;
     }
     for (const c of this.cands) c.quiet = c.active ? 0 : c.quiet + 1;
     if (this.cands.length > 60) {
-      this.cands.sort((a, b) => b.blinks - a.blinks || b.last - a.last);
+      this.cands.sort((p, q) => q.blinks - p.blinks || q.last - p.last);
       this.cands.length = 40;
     }
   }
 
-  /** Compact connected blobs in the jump mask. */
-  private blobs(gray: Uint8Array): { x: number; y: number; r: number }[] {
-    const { w, h, mask, stack, bg } = this;
+  /** Compact connected blobs in the spike mask that stand out as lights in the spike frame. */
+  private blobs(s1: Uint8Array, s2: Uint8Array, s3: Uint8Array): { x: number; y: number; r: number }[] {
+    const { w, h, mask, stack, spike, seen } = this;
     const out: { x: number; y: number; r: number }[] = [];
     const maxArea = MAX_BLOB_SHARE * w * h;
     for (let start = 0; start < mask.length; start++) {
@@ -191,13 +265,12 @@ export class LedFinder {
       stack[sp++] = start;
       mask[start] = 2;
       let n = 0, sx = 0, sy = 0, sWeight = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
-      const seen = this.seen;
       while (sp) {
         const p = stack[--sp];
         seen[n] = p;
         const px = p % w;
         const py = (p / w) | 0;
-        const wgt = gray[p] - bg[p];
+        const wgt = spike[p];
         n++;
         sx += px * wgt;
         sy += py * wgt;
@@ -219,26 +292,30 @@ export class LedFinder {
       const cx = sx / sWeight;
       const cy = sy / sWeight;
       const r = Math.max(1, Math.sqrt(n / Math.PI));
-      // A light is brighter than what's around it right now; an edge that moved is not.
-      if (peakOverRing(gray, w, h, cx, cy, r) < JUMP) continue;
+      // A light is brighter than what's around it in the frame it flashed in; an edge that moved is not.
+      const stand = Math.max(
+        peakOverRing(s1, w, h, cx, cy, r),
+        peakOverRing(s2, w, h, cx, cy, r),
+        peakOverRing(s3, w, h, cx, cy, r),
+      );
+      if (stand < JUMP) continue;
       out.push({ x: cx, y: cy, r });
-      for (let k = 0; k < n; k++) mask[seen[k]] = 3;
     }
     return out;
   }
 
-  /** Places that flashed at least `min` separate times, most flashes first. */
+  /** Places that flashed at least `min` separate times, regularly, most flashes first. */
   candidates(min = 2): Candidate[] {
     return this.cands
-      .filter((c) => c.blinks >= min)
-      .sort((a, b) => b.blinks - a.blinks || b.last - a.last)
-      .map(({ x, y, r, blinks, last }) => ({ x, y, r, blinks, last }));
+      .filter((c) => c.blinks >= min && (min < 3 || regular(c.times, this.frameDt)))
+      .sort((p, q) => q.blinks - p.blinks || q.last - p.last)
+      .map(({ x, y, r, blinks, last, times }) => ({ x, y, r, blinks, last, times: [...times] }));
   }
 
   reset(): void {
     this.cands = [];
-    this.ready = 0;
-    this.prev = null;
+    this.hist = [];
+    this.times = [];
   }
 }
 
