@@ -25,6 +25,9 @@ export class Meter {
   /** A suspiciously early blink, waiting for the next one to tell glint from load change. */
   private pending: number | null = null;
   private lastDrop: number | null = null;
+  /** Newest flash the finder saw at our LED, and the newest blink we counted (either source). */
+  private finderT = -Infinity;
+  private counted = -Infinity;
   /** Locked by a tap where no flash was seen yet. */
   private tapped = false;
 
@@ -64,8 +67,17 @@ export class Meter {
     }
     const roi = this.roi!;
     const v = sampleRoi(gray, this.w, this.h, roi);
-    const blink = this.detector.push(t, v);
+    let blink = this.detector.push(t, v);
+    // The finder lines frames up before it looks, so it still sees blinks the window misses when the hand
+    // moves fast or frames drop. A flash it saw at our LED that we didn't count, counts.
+    const led = this.nearest(roi.x, roi.y, 3);
+    const seen = led ? led.times[led.times.length - 1] : undefined;
+    if (blink === null && seen !== undefined && seen > this.finderT) blink = seen;
+    if (seen !== undefined) this.finderT = Math.max(this.finderT, seen);
+    // The same flash from both: once.
+    if (blink !== null && Math.abs(blink - this.counted) <= 4 * this.finder.frameDt) blink = null;
     if (blink !== null) {
+      this.counted = blink;
       // Back onto the LED the finder sees (it lines frames up, so a moving hand doesn't smear it). Only
       // without one, the brightest spot here: right after a blink taken mid-motion that can be off by pixels.
       const near = this.nearest(roi.x, roi.y, 3);
@@ -133,6 +145,9 @@ export class Meter {
       this.blinks.push(t);
       this.power.addPulse(t);
     }
+    const last = c.times?.length ? c.times[c.times.length - 1] : -Infinity;
+    this.finderT = last;
+    this.counted = last;
   }
 
   /** The user tapped the LED (frame coordinates). Snap to a nearby flashing place when there is one. */
@@ -165,5 +180,7 @@ export class Meter {
     this.blinks.length = 0;
     this.pending = null;
     this.lastDrop = null;
+    this.finderT = -Infinity;
+    this.counted = -Infinity;
   }
 }

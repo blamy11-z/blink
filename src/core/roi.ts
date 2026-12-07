@@ -229,6 +229,8 @@ export class LedFinder {
   /** Earlier key frames: when the hand sways back, the pose is tied to the same frame again, so it can't drift. */
   private keys: KeyFrame[] = [];
   private pose = { x: 0, y: 0 };
+  /** Camera motion per frame, smoothed: where to look for the next frame. */
+  private vel = { x: 0, y: 0 };
   /** Every counted flash anywhere (scene coordinates), for telling a lone LED from a noisy patch. */
   private events: { x: number; y: number; t: number }[] = [];
   private times: number[] = [];
@@ -264,7 +266,11 @@ export class LedFinder {
     // Where the camera points, against a key frame: absolute, so sub-pixel drift never piles up.
     let pose = { x: 0, y: 0 };
     if (this.key) {
-      const rel = shiftAround(this.key, gray, w, h, this.pose.x - this.keyPose.x, this.pose.y - this.keyPose.y, 2);
+      // Expect the hand to keep moving as it just did (a dropped frame doubles the step).
+      const gap = this.frameDt > 0 && this.times.length ? Math.min(3, Math.max(1, Math.round((t - this.times[this.times.length - 1]) / this.frameDt))) : 1;
+      const ex = this.pose.x + Math.round(this.vel.x * gap) - this.keyPose.x;
+      const ey = this.pose.y + Math.round(this.vel.y * gap) - this.keyPose.y;
+      const rel = shiftAround(this.key, gray, w, h, ex, ey, 3);
       pose = { x: this.keyPose.x + rel.dx, y: this.keyPose.y + rel.dy };
       if (rel.err > LOST_ERR || Math.abs(rel.dx) > REKEY || Math.abs(rel.dy) > REKEY) {
         // Far from the key but still matching it: that match is absolute, keep it. Lost (a big jerk):
@@ -281,6 +287,11 @@ export class LedFinder {
       this.keys = [{ img: this.key, pose }];
     }
     this.shift = { dx: pose.x - this.pose.x, dy: pose.y - this.pose.y };
+    {
+      const lastT = this.times[this.times.length - 1];
+      const steps = lastT !== undefined && this.frameDt > 0 ? Math.max(1, Math.round((t - lastT) / this.frameDt)) : 1;
+      this.vel = { x: this.vel.x * 0.5 + (this.shift.dx / steps) * 0.5, y: this.vel.y * 0.5 + (this.shift.dy / steps) * 0.5 };
+    }
     this.pose = pose;
     if (this.shift.dx || this.shift.dy) {
       for (const c of this.cands) {
@@ -487,6 +498,7 @@ export class LedFinder {
     this.poses = [];
     this.key = null;
     this.keys = [];
+    this.vel = { x: 0, y: 0 };
     this.pose = { x: 0, y: 0 };
     this.events = [];
     this.times = [];

@@ -73,4 +73,21 @@ describe('hand-held tracking', () => {
     expect(m.blinks.length).toBeGreaterThan(20);
     expect(Math.abs((m.power.watts() ?? 0) - watts) / watts).toBeLessThan(0.03);
   });
+
+  it('keeps counting when the phone drops frames (busy or hot phone)', () => {
+    const scene = wall(5);
+    const m = new Meter(W, H, 1000);
+    const led = { x: M + 70, y: M + 60, on: false };
+    let s = 9;
+    const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < 30 * 40; i++) {
+      const t = i / 30;
+      const p = { x: Math.round(10 * Math.sin(i / 40)), y: Math.round(-12 * Math.abs(Math.sin(i / 55))) };
+      led.on = t % 1.5 < 0.07;
+      if (rnd() < 0.2) continue; // one frame in five never arrives
+      m.frame(view(scene, p.x, p.y, led), t);
+    }
+    expect(m.blinks.length).toBeGreaterThan(18);
+    expect(Math.abs((m.power.watts() ?? 0) - 2400) / 2400).toBeLessThan(0.03);
+  });
 });
