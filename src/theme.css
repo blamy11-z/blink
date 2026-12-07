@@ -296,7 +296,7 @@ h2 {
   margin: 0 0 14px;
 }
 
-.land > p {
+.land header p {
   color: var(--muted);
 }
 
@@ -674,4 +674,219 @@ h2 {
   margin-top: 28px;
   font-size: 14px;
   color: var(--muted);
+}
+
+.qr {
+  display: none;
+}
+
+/* ---------- wide screens: the same page, laid out for a desk ---------- */
+@media (min-width: 960px) {
+  body {
+    background:
+      radial-gradient(70% 50% at 50% 0%, #182238, transparent 70%),
+      var(--paper);
+    background-attachment: fixed;
+  }
+
+  #app {
+    max-width: 560px;
+  }
+
+  #app:has(.intro) {
+    max-width: 1200px;
+  }
+
+  .intro.screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    column-gap: 72px;
+    align-content: start;
+    padding: 40px 56px 64px;
+  }
+
+  .intro > :not(.hero):not(.land) {
+    grid-column: 1;
+  }
+
+  .intro .brand {
+    position: static;
+    margin: 8px 0 0;
+  }
+
+  .hero-night {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    order: 0;
+    height: min(78vh, 680px);
+    min-height: 540px;
+    margin: 0;
+    border-radius: 28px;
+    box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.8);
+  }
+
+  .hero-night::after {
+    display: none;
+  }
+
+  .hero-night .meter-wrap {
+    width: min(52%, 320px);
+  }
+
+  .intro h1 {
+    margin: 64px 0 22px;
+    font-size: clamp(52px, 5.4vw, 72px);
+    line-height: 0.98;
+  }
+
+  .intro .lead {
+    font-size: 20px;
+    max-width: 32ch;
+  }
+
+  .intro .actions {
+    flex-direction: row;
+    margin: 30px 0 0;
+  }
+
+  .intro .actions .btn {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    padding-inline: 26px;
+  }
+
+  .qr {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 36px 0 0;
+    max-width: 30em;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .qr img {
+    flex: none;
+    border-radius: 10px;
+  }
+
+  .qr b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* Sections: heading on the left (it stays while you scroll), content on the right. */
+  .land {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
+    column-gap: 72px;
+    align-items: start;
+    margin-top: 140px;
+  }
+
+  .land header {
+    position: sticky;
+    top: 40px;
+  }
+
+  .land h2 {
+    font-size: 40px;
+  }
+
+  .steps ol {
+    margin: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 36px;
+  }
+
+  .steps li {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .step-pic {
+    width: 100%;
+    height: 150px;
+  }
+
+  .pl-led {
+    width: 22px;
+    height: 22px;
+  }
+
+  .pl-text {
+    font-size: 14px;
+  }
+
+  .pp-screen {
+    width: 68px;
+    height: 110px;
+  }
+
+  .pp-lcd svg {
+    height: 18px;
+  }
+
+  .pic-list {
+    font-size: 13px;
+    gap: 10px;
+  }
+
+  .pic-list span {
+    width: 150px;
+  }
+
+  .toy-box {
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    padding: 26px;
+    gap: 20px;
+  }
+
+  .toy-range,
+  .toy-math {
+    grid-column: 1 / -1;
+  }
+
+  .why-card {
+    margin: 0;
+    gap: 28px;
+  }
+
+  .why-lcd svg {
+    height: 64px;
+  }
+
+  .why-card p {
+    font-size: 18px;
+    max-width: 38em;
+  }
+
+  .why-pair {
+    margin-top: 32px;
+  }
+
+  .faq-list {
+    max-width: 46em;
+  }
+
+  .faq summary {
+    font-size: 19px;
+  }
+
+  .end {
+    display: block;
+    text-align: center;
+    padding: 72px 0 40px;
+  }
+
+  .end .actions {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .intro .end .actions .btn {
+    flex: 0 0 260px;
+  }
 }

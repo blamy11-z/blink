@@ -118,6 +118,12 @@ function intro() {
         h('button', { class: 'btn', onclick: () => startDemo() }, 'Try the demo house'),
         hasFound && h('button', { class: 'btn quiet', onclick: () => results() }, 'My results'),
       ),
+      h(
+        'p',
+        { class: 'qr' },
+        h('img', { src: `${import.meta.env.BASE_URL}qr.svg`, alt: '', width: 96, height: 96 }),
+        h('span', {}, h('b', {}, 'On a computer? '), 'Scan this to open Blink on your phone. The camera part needs to be at your meter.'),
+      ),
       ...landing(
         () => setup(),
         () => startDemo(),

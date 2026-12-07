@@ -15,7 +15,7 @@ const fmt = (n: number, d = 0) => n.toLocaleString('en', { maximumFractionDigits
 function steps(): HTMLElement {
   return el(`
   <section class="land steps" aria-labelledby="how">
-    <h2 id="how">How it works</h2>
+    <header><h2 id="how">How it works</h2></header>
     <ol>
       <li>
         <div class="step-pic pic-led" aria-hidden="true"><span class="pl-led"></span><span class="pl-text">1000 imp/kWh</span></div>
@@ -42,8 +42,8 @@ function steps(): HTMLElement {
 function toy(): HTMLElement {
   const root = el(`
   <section class="land toy" aria-labelledby="toy">
-    <h2 id="toy">One blink, one watt-hour</h2>
-    <p>On a 1000 imp/kWh meter each blink is exactly 1 Wh. So the gap between two blinks tells the power. Drag to see.</p>
+    <header><h2 id="toy">One blink, one watt-hour</h2>
+    <p>On a 1000 imp/kWh meter each blink is exactly 1 Wh. So the gap between two blinks tells the power. Drag to see.</p></header>
     <div class="toy-box">
       <div class="toy-meter" aria-hidden="true">
         <span class="toy-led"></span>
@@ -100,7 +100,8 @@ function toy(): HTMLElement {
 function why(): HTMLElement {
   return el(`
   <section class="land why" aria-labelledby="why">
-    <h2 id="why">The power nobody sees</h2>
+    <header><h2 id="why">The power nobody sees</h2></header>
+    <div class="why-body">
     <div class="why-card">
       <div class="why-lcd" aria-hidden="true">${sevenSvg('164', 3, 'currentColor', 'rgba(26,36,18,.08)')}<i>W</i></div>
       <p>The average always-on load measured in 70,000 California homes: things that were “off” or idle, drawing power around the clock. That was about <b>23% of their electricity</b>, roughly <b>$165 a year</b> per home.
@@ -111,6 +112,7 @@ function why(): HTMLElement {
       <div><b>under 1 W</b><span>the same console set to “Energy saving”</span></div>
     </div>
     <p class="why-src">Measured on an Xbox Series S. <a href="https://www.nrdc.org/resources/latest-generation-video-game-consoles-how-much-energy-do-they-waste-when-youre-not-playing" target="_blank" rel="noopener">NRDC</a>. Your home is different: that's why Blink measures it.</p>
+    </div>
   </section>`);
 }
 
@@ -140,8 +142,8 @@ const QA: [string, string][] = [
 function faq(): HTMLElement {
   return el(`
   <section class="land faq" aria-labelledby="faq">
-    <h2 id="faq">Questions</h2>
-    ${QA.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
+    <header><h2 id="faq">Questions</h2></header>
+    <div class="faq-list">${QA.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
   </section>`);
 }
 
