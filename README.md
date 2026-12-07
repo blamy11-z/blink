@@ -28,7 +28,10 @@ P [W] = 3 600 000 / (imp_per_kWh × seconds between blinks)
   Power uses the span of the last ≤ 10 intervals (frame jitter averages out), restarts when the load clearly
   changes, and shows an upper bound ("below X W and falling") while waiting for a slow blink.
 - **The hunt.** A step only uses intervals whose both blinks came *after* you tapped "I switched something off",
-  so the mixed interval never pollutes the number.
+  so the mixed interval never pollutes the number. A missed blink (someone walked past) is split back out. Every
+  step knows its own precision — one camera frame per blink, and never better than 1.5 % of the whole home — and
+  keeps reading more blinks (up to six) while the change is still close to that. Below it, Blink says the change
+  is too small to tell instead of making up a number.
 
 Everything runs in the browser. The camera picture never leaves the phone. Works offline once loaded (PWA).
 
@@ -61,4 +64,4 @@ npm run e2e          # Playwright: demo house flow + fake-camera meter
 npx tsx scripts/eval_video.ts some-meter-video.mp4 1000   # run the real pipeline on a video file
 ```
 
-Fonts: IBM Plex (OFL), DSEG7 by keshikan (OFL).
+Fonts: IBM Plex (OFL). The seven-segment digits are drawn in code (`src/seven.ts`).

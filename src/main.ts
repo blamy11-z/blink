@@ -381,7 +381,9 @@ function live() {
       drawOverlay(overlay, finder, meter);
     }
     // LCD.
-    const w = r?.power.watts() ?? null;
+    // Until the user picks between two lights, no number: it might be the wrong light.
+    const choosing = meter?.state === 'choose';
+    const w = choosing ? null : (r?.power.watts() ?? null);
     const ub = r?.power.upperBound(t) ?? null;
     const eta = r?.power.nextPulseEta(t) ?? null;
     if (w !== null) {
@@ -395,7 +397,7 @@ function live() {
             ? `Next blink in about ${Math.ceil(eta)} s`
             : `${r!.blinks.length} blinks read`;
       lastW = shown;
-    } else if (lastW !== null && r && r.blinks.length >= 2) {
+    } else if (!choosing && lastW !== null && r && r.blinks.length >= 2) {
       // Just after a switch: keep the old number, dimmed, until fresh blinks arrive.
       setLcd(fmtW(lastW));
       lcd.classList.add('falling');
@@ -403,7 +405,13 @@ function live() {
     } else {
       setLcd('----');
       lcd.classList.remove('falling');
-      lcdSub.textContent = r && r.blinks.length === 1 ? 'One blink. Waiting for the next one…' : taps ? 'Tap on the next blink' : 'Waiting for the light';
+      lcdSub.textContent = choosing
+        ? 'Tap the light marked kWh first'
+        : r && r.blinks.length === 1
+          ? 'One blink. Waiting for the next one…'
+          : taps
+            ? 'Tap on the next blink'
+            : 'Waiting for the light';
     }
     // Panel: only rebuild when its state changes.
     const res = hunt.result(r?.blinks ?? []);
@@ -554,13 +562,15 @@ function renderPanel(panel: HTMLElement, w: number | null, res: StepResult) {
     );
   } else {
     const saving = Math.max(0, res.saved ?? 0);
-    const small = saving < 0.5;
+    const small = saving < Math.max(0.5, res.resolution);
     let name = demo ? demoName : '';
     const input = h('input', { class: 'input', placeholder: 'What was it?', value: name, 'aria-label': 'Name of the device' }) as HTMLInputElement;
     input.addEventListener('input', () => (name = input.value));
     add(panel, 
       h('p', { class: 'result-big' }, small ? 'No change' : `${fmtW(saving)} W`),
-      h('p', {}, small ? 'That one was using almost nothing, or it was already off.' : `That's ${fmtInt(annualKwh(saving))} kWh a year if it stays plugged in.`),
+      h('p', {}, small
+          ? `Less than ${fmtW(Math.max(0.5, res.resolution))} W, too small to tell apart from the rest of your home. Maybe it was already off.`
+          : `That's ${fmtInt(annualKwh(saving))} kWh a year if it stays plugged in.`),
       !small &&
         h(
           'div',
@@ -637,9 +647,16 @@ function updatePanel(panel: HTMLElement, _w: number | null, res: StepResult) {
     line.textContent =
       res.status === 'waiting'
         ? 'Waiting for the first blink after the switch'
-        : `Read ${res.intervals} of 2 blinks${eta && eta > 2 ? ` · next in about ${Math.ceil(eta)} s` : ''}`;
-    const dots = panel.querySelectorAll('.dots span');
-    dots.forEach((d, i) => d.classList.toggle('on', i < (res.status === 'waiting' ? 0 : res.intervals + 1)));
+        : res.want > 2 && res.intervals >= 2
+          ? `The change is small, reading a few more blinks to be sure${eta && eta > 2 ? ` · next in about ${Math.ceil(eta)} s` : ''}`
+          : `Read ${res.intervals} of 2 blinks${eta && eta > 2 ? ` · next in about ${Math.ceil(eta)} s` : ''}`;
+    const dots = panel.querySelector('.dots');
+    if (dots) {
+      const total = res.want + 1;
+      while (dots.children.length < total) dots.append(h('span', {}));
+      const lit = res.status === 'waiting' ? 0 : res.intervals + 1;
+      [...dots.children].forEach((d, i) => d.classList.toggle('on', i < lit));
+    }
   }
 }
 

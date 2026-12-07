@@ -6,3 +6,5 @@ testdata/real
 testdata/*.mjpeg
 .claude
 .scratch
+docs/plans
+media/submission.md
